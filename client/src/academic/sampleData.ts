@@ -256,17 +256,24 @@ const TESTS = [
   ['Weekly Test 8', 'Weekly', '2026-10-10'], ['Grand Test 2', 'Grand', '2026-10-17'], ['Unit Test 3', 'Unit', '2026-10-24'], ['Grand Test 3', 'Grand', '2026-10-31'],
 ];
 type TestDef = [name: string, kind: string, date: string, group: string];
-export const examFamily = (sec: SectionDef): '' | 'NEET' | 'JEE' | 'KCET' => (/NEET/i.test(sec.batch) ? 'NEET' : /JEE/i.test(sec.batch) ? 'JEE' : /KCET/i.test(sec.batch) ? 'KCET' : '');
+export type ExamFamily = 'NEET' | 'JEE' | 'KCET';
+export const EXAM_FAMILIES: ExamFamily[] = ['NEET', 'JEE', 'KCET'];
+export const examFamily = (sec: SectionDef): '' | ExamFamily => (/NEET/i.test(sec.batch) ? 'NEET' : /JEE/i.test(sec.batch) ? 'JEE' : /KCET/i.test(sec.batch) ? 'KCET' : '');
+// NEET has no Maths, JEE has no Biology, KCET covers all four.
+export const FAMILY_SUBJECTS: Record<ExamFamily, SubjectName[]> = {
+  NEET: ['Physics', 'Chemistry', 'Biology'], JEE: ['Physics', 'Chemistry', 'Mathematics'], KCET: ['Physics', 'Chemistry', 'Mathematics', 'Biology'],
+};
+export const subjectsForGroup = (sec: SectionDef, group: string): SubjectName[] => FAMILY_SUBJECTS[group as ExamFamily] ?? sec.subjects;
 const PU1_TESTS: [string, string][] = [['1st PU Syllabus Test 1', '2026-07-11'], ['1st PU Syllabus Test 2', '2026-08-15'], ['1st PU Syllabus Test 3', '2026-09-12']];
+const MOCK_DATES: Record<ExamFamily, [string, string]> = { NEET: ['2026-09-26', '2026-10-31'], JEE: ['2026-10-03', '2026-11-07'], KCET: ['2026-10-10', '2026-11-14'] };
 const testCache = new Map<string, TestDef[]>();
-// Everyone writes the regular tests of their own class. 2nd PU and LT students also write 1st PU syllabus tests. Every student gets mock tests for their NEET, JEE or KCET batch.
+// Everyone writes the regular tests of their own class and the NEET, JEE and KCET mock tests. 2nd PU and LT students also write 1st PU syllabus tests.
 export const testsFor = (sec: SectionDef): TestDef[] => {
   const hit = testCache.get(sec.id); if (hit) return hit;
   const own = sec.std === '11' ? '1st PU syllabus' : sec.std === '12' ? '2nd PU syllabus' : 'LT syllabus';
   const list: TestDef[] = TESTS.map(([n, k, d]) => [n, k, d, own]);
   if (sec.std !== '11') PU1_TESTS.forEach(([n, d]) => list.push([n, 'Syllabus', d, '1st PU syllabus']));
-  const fam = examFamily(sec);
-  if (fam) [[`${fam} Mock Test 1`, '2026-09-26'], [`${fam} Mock Test 2`, '2026-10-31']].forEach(([n, d]) => list.push([n, 'Mock', d, fam]));
+  EXAM_FAMILIES.forEach((fam) => MOCK_DATES[fam].forEach((d, i) => list.push([`${fam} Mock Test ${i + 1}`, 'Mock', d, fam])));
   list.sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0));
   testCache.set(sec.id, list); return list;
 };
@@ -283,7 +290,7 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
     const rows: TestResult[] = testsFor(sec).map(([name, kind, date, group], ti) => {
       const trend = 1 + (ti - 6) * 0.008;
       const questions: QResult[] = [];
-      const subjects: SubjectResult[] = sec.subjects.map((sub) => {
+      const subjects: SubjectResult[] = subjectsForGroup(sec, group).map((sub) => {
         let correct = 0, wrong = 0, skipped = 0, mins = 0;
         const subAbility = Math.min(0.97, Math.max(0.12, st.ability * trend + (hash(st.id + sub) % 21 - 10) / 100));
         for (let q = 0; q < QPS; q++) {

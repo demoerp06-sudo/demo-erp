@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useBrand } from '../context/BrandContext';
 import {
   Clock,
   Sparkles,
@@ -23,6 +24,7 @@ interface DashboardOverviewProps {
 
 export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigateTab }) => {
   const { user, currentBranch } = useAuth();
+  const { brand } = useBrand();
   const [currentTime, setCurrentTime] = useState(new Date());
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
                 </span>
               </div>
               <p className="text-sm font-semibold text-slate-300">
-                {currentBranch?.name || 'SIRMV Campus'} • Principal: {currentBranch?.principal_name}
+                {currentBranch?.name || brand.campusName} • Principal: {currentBranch?.principal_name}
               </p>
             </div>
           </div>

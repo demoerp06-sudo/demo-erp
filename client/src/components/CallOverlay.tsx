@@ -50,7 +50,7 @@ export const CallOverlay: React.FC = () => {
   const incomingRinging = call.phase === 'ringing';
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-label="Voice call">
+    <div data-no-back className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-label="Voice call">
       <div className="w-full sm:max-w-sm rounded-t-[28px] sm:rounded-[28px] overflow-hidden shadow-2xl text-white" style={{ background: 'linear-gradient(170deg,#7a1014 0%,#4a0709 70%)' }}>
         <div className="px-6 pt-8 pb-5 text-center">
           <div className="relative mx-auto w-28 h-28">

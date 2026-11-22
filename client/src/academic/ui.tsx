@@ -5,6 +5,7 @@ import { findStudent, staffById, getStaff } from './sampleData';
 import { guessGender } from '../utils/userPortrait';
 import { portraitUrl, type PortraitSpec } from '../utils/portrait';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
+import { useBrand } from '../context/BrandContext';
 import type { SubjectName } from './sampleData';
 
 export const GREEN = '#2e9e62';
@@ -79,23 +80,27 @@ export const Crumbs: React.FC<{ items: { label: string; onClick?: () => void }[]
   </nav>
 );
 
-export const PageHead: React.FC<{ title: string; sub?: string; onBack: () => void; crumbs?: { label: string; onClick?: () => void }[]; right?: React.ReactNode }> = ({ title, sub, onBack, crumbs, right }) => (
+export const PageHead: React.FC<{ title: string; sub?: string; onBack: () => void; crumbs?: { label: string; onClick?: () => void }[]; right?: React.ReactNode }> = ({ title, sub, onBack, crumbs, right }) => {
+  const { brand } = useBrand();
+  const subText = sub?.replace(/^SIR MV PU College/, brand.collegeName);
+  return (
   <div className="pb-3 border-b border-[#ded9cf] space-y-2">
     {crumbs && <Crumbs items={crumbs} />}
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0">
-        <button onClick={onBack} className="p-2 bg-white hover:bg-[#fff6f4] border border-[#ded9cf] rounded-xl text-slate-600 transition shrink-0" title="Back">
+        <button data-back onClick={onBack} className="p-2 bg-white hover:bg-[#fff6f4] border border-[#ded9cf] rounded-xl text-slate-600 transition shrink-0" title="Back" aria-label="Back">
           <ArrowLeft className="w-4 h-4" />
         </button>
         <div className="min-w-0">
           <h1 className="text-lg font-bold text-slate-900 font-heading truncate">{title}</h1>
-          {sub && <p className="text-xs text-slate-500 truncate">{sub}</p>}
+          {subText && <p className="text-xs text-slate-500 truncate">{subText}</p>}
         </div>
       </div>
       {right && <div className="flex items-center gap-2 flex-wrap">{right}</div>}
     </div>
   </div>
-);
+  );
+};
 
 export const Chip: React.FC<{ active?: boolean; onClick?: () => void; children: React.ReactNode }> = ({ active, onClick, children }) => (
   <button onClick={onClick} data-active={active ? 'true' : undefined} className="mt-chip px-3.5 py-1.5 rounded-full border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 whitespace-nowrap">

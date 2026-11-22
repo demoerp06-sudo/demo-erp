@@ -1,4 +1,5 @@
 import React from 'react';
+import { brandName } from '../../context/BrandContext';
 import { MathRenderer } from './MathRenderer';
 
 export interface ProcessedQuestion {
@@ -107,7 +108,7 @@ export const PrintableQuestionPaper: React.FC<PrintableQuestionPaperProps> = ({
       {watermark && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.03] select-none z-0">
           <div className="text-8xl font-black font-sans uppercase rotate-[-35deg] tracking-widest text-slate-900 text-center">
-            SIR MV<br />PU COLLEGE
+            {brandName()}
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { useBrand } from '../context/BrandContext';
 import { apiFetch } from '../services/api';
 import { accountPortraitUrl } from '../utils/userPortrait';
 import {
@@ -31,6 +32,7 @@ interface NavbarProps {
 
 export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
   const { user, currentBranch, quickSwitchUser, logout } = useAuth();
+  const { brand, logoSm } = useBrand();
   const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -155,8 +157,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
           {/* the sidebar already carries the logo on desktop; show it here only on mobile */}
           <div className="md:hidden w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white flex items-center justify-center p-0.5 shrink-0 ring-1 ring-[#c28535]/60">
             <img
-              src="/logo-sm.png" decoding="async"
-              alt="SIR MV PU College Logo"
+              src={logoSm} decoding="async"
+              alt={`${brand.collegeName} logo`}
               className="w-full h-full object-contain rounded-lg"
             />
           </div>
@@ -164,15 +166,15 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
           <div className="min-w-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className="font-extrabold text-white text-sm sm:text-base tracking-tight font-heading truncate">
-                SIR MV <span className="text-[#e6c28f]">PU COLLEGE</span>
+                {brand.collegeName}
               </span>
               <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.2 rounded-full bg-white/10 text-[#e6c28f] border border-white/20 shrink-0">
-                CAMPUS ERP
+                {brand.tagline}
               </span>
             </div>
             <div className="hidden sm:flex text-[11px] text-[#e6c28f] font-bold items-center gap-1">
               <Building2 className="w-3 h-3 text-white/60" />
-              <span>SIRMV Campus</span>
+              <span>{brand.campusName}</span>
             </div>
           </div>
         </div>

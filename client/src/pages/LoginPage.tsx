@@ -1,3 +1,4 @@
+import { useBrand } from '../context/BrandContext';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -40,6 +41,7 @@ const PRESETS = [
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
+  const { brand, logoSm } = useBrand();
   const [identifier, setIdentifier] = useState('admin@sirmv.edu.in');
   const [password, setPassword] = useState('123456');
   const [showPassword, setShowPassword] = useState(false);
@@ -74,13 +76,13 @@ export const LoginPage: React.FC = () => {
 
         <div className="relative z-10 mt-slide flex items-center gap-3" style={{ ['--i' as any]: 0 }}>
           <img
-            src="/logo-sm.png" decoding="async"
-            alt="SIR MV PU College Logo"
+            src={logoSm} decoding="async"
+            alt={`${brand.collegeName} logo`}
             className="w-14 h-14 rounded-2xl object-contain bg-white p-1 ring-1 ring-[#c28535]/70 shadow-xl shadow-black/50"
           />
           <div>
-            <div className="font-heading font-black tracking-tight text-lg leading-none">SIR MV PU COLLEGE</div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#e6c28f] mt-1">SIRMV Campus</div>
+            <div className="font-heading font-black tracking-tight text-lg leading-none">{brand.collegeName.toUpperCase()}</div>
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-[#e6c28f] mt-1">{brand.campusName}</div>
           </div>
         </div>
 
@@ -89,7 +91,7 @@ export const LoginPage: React.FC = () => {
             className="mt-reveal inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold tracking-wider uppercase text-[#e6c28f]"
             style={{ ['--i' as any]: 1 }}
           >
-            <Sparkles className="w-3 h-3" /> Integrated Campus ERP
+            <Sparkles className="w-3 h-3" /> Integrated {brand.tagline}
           </div>
           <h1
             className="mt-reveal font-heading font-black text-5xl xl:text-6xl leading-[1.05] tracking-tight mt-5"
@@ -120,7 +122,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         <p className="relative z-10 text-xs text-white/45">
-          &copy; 2026-2027 SIR MV PU College · SIRMV Campus. All rights reserved.
+          &copy; 2026-2027 {brand.collegeName} · {brand.campusName}. All rights reserved.
         </p>
       </aside>
 
@@ -135,11 +137,11 @@ export const LoginPage: React.FC = () => {
         <div className="relative w-full max-w-md">
           <div className="lg:hidden mt-reveal flex flex-col items-center text-white mb-6" style={{ ['--i' as any]: 0 }}>
             <img
-              src="/logo-sm.png" decoding="async"
-              alt="SIR MV PU College Logo"
+              src={logoSm} decoding="async"
+              alt={`${brand.collegeName} logo`}
               className="w-16 h-16 rounded-2xl object-contain bg-white p-1 ring-1 ring-[#c28535]/70 shadow-xl shadow-black/50"
             />
-            <div className="font-heading font-black tracking-tight mt-3 text-lg">SIR MV PU COLLEGE</div>
+            <div className="font-heading font-black tracking-tight mt-3 text-lg">{brand.collegeName.toUpperCase()}</div>
           </div>
 
           <div className="mt-pop bg-white rounded-3xl border border-slate-200 shadow-xl shadow-[#4a0709]/10 overflow-hidden" style={{ ['--i' as any]: 1 }}>
@@ -149,11 +151,11 @@ export const LoginPage: React.FC = () => {
               <div className="mt-reveal" style={{ ['--i' as any]: 2 }}>
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#fdf0f0] text-xs font-bold text-[#b3191f] tracking-wider uppercase border border-[#f1cfd1]">
                   <Shield className="w-3 h-3" />
-                  <span>SIRMV Campus</span>
+                  <span>{brand.campusName}</span>
                 </div>
                 <h2 className="font-heading font-black text-2xl text-[#4a0709] tracking-tight mt-3">Welcome Back!</h2>
                 <p className="text-xs text-slate-500 font-medium mt-1">
-                  Sign in to your Campus ERP workspace
+                  Sign in to your {brand.tagline} workspace
                 </p>
               </div>
 
@@ -232,7 +234,7 @@ export const LoginPage: React.FC = () => {
                     className="w-full py-3.5 px-4 mt-fill-btn bg-[#d9a85a] text-[#4a0709] rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
                   >
                     <LogIn className="w-4 h-4" />
-                    <span>{loading ? 'Authenticating...' : 'Sign In to Campus ERP'}</span>
+                    <span>{loading ? 'Authenticating...' : `Sign In to ${brand.tagline}`}</span>
                   </button>
                 </div>
               </form>
@@ -267,7 +269,7 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <p className="text-center text-xs text-slate-500 mt-5 lg:hidden">
-            &copy; 2026-2027 SIR MV PU College · SIRMV Campus.
+            &copy; 2026-2027 {brand.collegeName} · {brand.campusName}.
           </p>
           <p className="text-center text-xs text-slate-500 mt-5 hidden lg:block">
             Secured Institutional ERP &bull; Authorized Access Only

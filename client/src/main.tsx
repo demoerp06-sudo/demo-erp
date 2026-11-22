@@ -10,6 +10,7 @@ import '@fontsource/poppins/latin-700.css';
 import './index.css';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
+import { BrandProvider } from './context/BrandContext';
 import { CallProvider } from './context/CallContext';
 import { initUiEffects } from './utils/uiEffects';
 import { initSelectMenu } from './utils/selectMenu';
@@ -52,11 +53,11 @@ initSelectMenu();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
+    <BrandProvider><AuthProvider>
       <CallProvider>
         <App />
       </CallProvider>
-    </AuthProvider>
+    </AuthProvider></BrandProvider>
   </StrictMode>,
 );
 

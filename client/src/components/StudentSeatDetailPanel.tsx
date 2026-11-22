@@ -1,4 +1,5 @@
 import React from 'react';
+import { brandName } from '../context/BrandContext';
 import { X, Printer, CheckCircle2, XCircle, UserCircle2 } from 'lucide-react';
 
 // A downloadable "seat slip" for one student, opened by clicking their seat
@@ -53,7 +54,7 @@ export const StudentSeatDetailPanel: React.FC<{
       </button>
 
       <div className="text-center border-b border-slate-200 pb-3 mb-3">
-        <div className="font-bold text-slate-900">SIR MV PU College</div>
+        <div className="font-bold text-slate-900">{brandName()}</div>
         <div className="text-xs text-slate-500">Exam Seat Slip</div>
       </div>
 

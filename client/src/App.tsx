@@ -1,3 +1,4 @@
+import { goBackInApp } from './utils/backNav';
 import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
@@ -6,6 +7,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { LoginPage } from './pages/LoginPage';
 import { DashboardHome } from './pages/DashboardHome';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { useBrand } from './context/BrandContext';
 import { useAuth } from './context/AuthContext';
 import { ArrowLeft } from 'lucide-react';
 import { StudentsAcademic } from './academic/StudentsAcademic';
@@ -71,6 +73,7 @@ export function App() {
   const [staffSubTab, setStaffSubTab] = useState<'teaching' | 'non-teaching'>('teaching');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { user, isLoading } = useAuth();
+  const { brand } = useBrand();
   // Academic overview (icons -> class -> students) for leadership/teaching roles
   const academicRole = !!user && ['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'EXAM_DEPARTMENT'].includes(user.role);
   const leadRole = !!user && ['ADMIN', 'PRINCIPAL'].includes(user.role);   // sees every department and class
@@ -84,14 +87,23 @@ export function App() {
   const selectTab = (tab: string) => { clearTabState(tab); try { sessionStorage.removeItem('mt-return'); } catch { /* ignore */ } setActiveTab(tab); setNavNonce((n) => n + 1); };
   activeUid.current = user?.id;
 
-  // Browser back: from any screen go to the dashboard first; one more back leaves the app.
+  // Browser back works like the on-screen back arrow: close what is open, step back one screen, and from the first screen of a module land on the dashboard. One more back leaves the app.
+  const skipPop = useRef(false);
+  const sidebarRef = useRef(false); sidebarRef.current = isSidebarOpen;
   useEffect(() => {
     const inner = !!(window.history.state && window.history.state.mtInner);
     if (activeTab !== 'dashboard-home' && !inner) window.history.pushState({ ...(window.history.state || {}), mtInner: true }, '');
-    else if (activeTab === 'dashboard-home' && inner) window.history.back();
+    else if (activeTab === 'dashboard-home' && inner) { skipPop.current = true; window.history.back(); }
   }, [activeTab]);
   useEffect(() => {
-    const onPop = () => { if (activeTabRef.current !== 'dashboard-home') { setActiveTab('dashboard-home'); setNavNonce((n) => n + 1); } };
+    const onPop = () => {
+      if (skipPop.current) { skipPop.current = false; return; }
+      if (activeTabRef.current === 'dashboard-home') return;
+      const rearm = () => { if (!(window.history.state && window.history.state.mtInner)) window.history.pushState({ ...(window.history.state || {}), mtInner: true }, ''); };
+      if (sidebarRef.current) { setIsSidebarOpen(false); rearm(); return; }
+      if (goBackInApp()) { window.setTimeout(() => { if (activeTabRef.current !== 'dashboard-home') rearm(); }, 80); return; }
+      setActiveTab('dashboard-home'); setNavNonce((n) => n + 1);
+    };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -197,8 +209,8 @@ export function App() {
 
   const pageTitle = user ? moduleTitles[activeTab] : undefined;
   useEffect(() => {
-    document.title = pageTitle ? `${pageTitle} | SIR MV PU College` : 'SIR MV PU College | Campus ERP';
-  }, [pageTitle]);
+    document.title = pageTitle ? `${pageTitle} | ${brand.collegeName}` : `${brand.collegeName} | ${brand.tagline}`;
+  }, [pageTitle, brand.collegeName, brand.tagline]);
 
   // The saved session is checked first so a logged-in user never sees the login screen flash by
   if (!user && isLoading) {
@@ -287,7 +299,7 @@ export function App() {
                       Staff & Faculty Directory
                     </h1>
                     <p className="text-xs text-slate-500">
-                      SIR MV PU College • Academic & Operational Personnel
+                      {brand.collegeName} • Academic & Operational Personnel
                     </p>
                   </div>
                 </div>
@@ -332,7 +344,7 @@ export function App() {
                     Students & Academic Registry
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Student Profiles & Batches
+                    {brand.collegeName} • Student Profiles & Batches
                   </p>
                 </div>
               </div>
@@ -354,8 +366,8 @@ export function App() {
                   </h1>
                   <p className="text-xs text-slate-500">
                     {user?.role === 'STUDENT'
-                      ? 'SIR MV PU College • Calendar & Period-wise Record'
-                      : 'SIR MV PU College • Manual & Verified Attendance'}
+                      ? `${brand.collegeName} • Calendar & Period-wise Record`
+                      : `${brand.collegeName} • Manual & Verified Attendance`}
                   </p>
                 </div>
               </div>
@@ -377,8 +389,8 @@ export function App() {
                   </h1>
                   <p className="text-xs text-slate-500">
                     {user?.role === 'STUDENT'
-                      ? 'SIR MV PU College • My Room, Roommates & Maintenance'
-                      : 'SIR MV PU College • Blocks, Floors & Room Allotment'}
+                      ? `${brand.collegeName} • My Room, Roommates & Maintenance`
+                      : `${brand.collegeName} • Blocks, Floors & Room Allotment`}
                   </p>
                 </div>
               </div>
@@ -400,8 +412,8 @@ export function App() {
                   </h1>
                   <p className="text-xs text-slate-500">
                     {user?.role === 'STUDENT'
-                      ? 'SIR MV PU College • Outpass Requests & Hostel Grievances'
-                      : 'SIR MV PU College • 6-Factor Secure Gate Control System'}
+                      ? `${brand.collegeName} • Outpass Requests & Hostel Grievances`
+                      : `${brand.collegeName} • 6-Factor Secure Gate Control System`}
                   </p>
                 </div>
               </div>
@@ -422,7 +434,7 @@ export function App() {
                     Report Card Generator
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Examination Reports & Performance Sheets
+                    {brand.collegeName} • Examination Reports & Performance Sheets
                   </p>
                 </div>
               </div>
@@ -443,7 +455,7 @@ export function App() {
                     Executive Reports & Analytics
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Academic & Operational Intelligence
+                    {brand.collegeName} • Academic & Operational Intelligence
                   </p>
                 </div>
               </div>
@@ -469,10 +481,10 @@ export function App() {
                   </h1>
                   <p className="text-xs text-slate-500">
                     {user?.role === 'STUDENT'
-                      ? 'SIR MV PU College • Your Weekly Lecture Schedule'
+                      ? `${brand.collegeName} • Your Weekly Lecture Schedule`
                       : user?.role === 'ADMIN' || user?.role === 'PRINCIPAL'
-                      ? 'SIR MV PU College • Published Timetables for Every Class, Section & Batch'
-                      : 'SIR MV PU College • Daily Lecture Matrices'}
+                      ? `${brand.collegeName} • Published Timetables for Every Class, Section & Batch`
+                      : `${brand.collegeName} • Daily Lecture Matrices`}
                   </p>
                 </div>
               </div>
@@ -514,7 +526,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Classes & Sections</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Classes & Sections</p>
                 </div>
               </div>
               <ClassesPage />
@@ -531,7 +543,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • NEET / JEE / KCET Batches</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • NEET / JEE / KCET Batches</p>
                 </div>
               </div>
               <BatchesPage />
@@ -548,7 +560,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Online & Offline Tests</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Online & Offline Tests</p>
                 </div>
               </div>
               {user?.role === 'STUDENT' ? <StudentTestsView /> : <TestsPage />}
@@ -565,7 +577,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Cycle 1 / 2 / 3 Board Marks</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Cycle 1 / 2 / 3 Board Marks</p>
                 </div>
               </div>
               <BoardMarksPage />
@@ -585,7 +597,7 @@ export function App() {
                     Question Paper Generator & 4-Set Examination Suite
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • 8-Database Pool (75k+ Qs) • Sets P, Q, R, S • A4 Print Engine • OMR Evaluation
+                    {brand.collegeName} • 8-Database Pool (75k+ Qs) • Sets P, Q, R, S • A4 Print Engine • OMR Evaluation
                   </p>
                 </div>
               </div>
@@ -606,7 +618,7 @@ export function App() {
                     Live Classes & Recorded Lectures
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Recorded Lectures for Absent Students
+                    {brand.collegeName} • Recorded Lectures for Absent Students
                   </p>
                 </div>
               </div>
@@ -627,7 +639,7 @@ export function App() {
                     SMS Notification Workflow
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Automated Alerts & Manual Messaging to Parents
+                    {brand.collegeName} • Automated Alerts & Manual Messaging to Parents
                   </p>
                 </div>
               </div>
@@ -648,7 +660,7 @@ export function App() {
                     Noticeboard & Circulars
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Institutional Announcements
+                    {brand.collegeName} • Institutional Announcements
                   </p>
                 </div>
               </div>
@@ -669,7 +681,7 @@ export function App() {
                     Fee & Receipts Desk
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Tuition & Term Payments
+                    {brand.collegeName} • Tuition & Term Payments
                   </p>
                 </div>
               </div>
@@ -689,7 +701,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">Student Counselling</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Counselling Session Log</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Counselling Session Log</p>
                 </div>
               </div>
               <CounsellingModule />
@@ -706,7 +718,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">College Calendar</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Holidays, Exams & Events</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Holidays, Exams & Events</p>
                 </div>
               </div>
               <CalendarPage />
@@ -723,7 +735,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">Reporting Issues</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Floor Maintenance & Operational Issues</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Floor Maintenance & Operational Issues</p>
                 </div>
               </div>
               <FloorIssuesPage />
@@ -740,7 +752,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">Student Discipline</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Hostel Discipline Records</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Hostel Discipline Records</p>
                 </div>
               </div>
               <DisciplineRecordsPage />
@@ -757,7 +769,7 @@ export function App() {
                 </button>
                 <div>
                   <h1 className="text-lg font-bold text-slate-900 font-heading">My Profile</h1>
-                  <p className="text-xs text-slate-500">SIR MV PU College • Staff Profile</p>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Staff Profile</p>
                 </div>
               </div>
               <MyProfilePage />
@@ -777,7 +789,7 @@ export function App() {
                     {moduleTitles[activeTab] || activeTab}
                   </h1>
                   <p className="text-xs text-slate-500">
-                    SIR MV PU College • Module Workspace
+                    {brand.collegeName} • Module Workspace
                   </p>
                 </div>
               </div>

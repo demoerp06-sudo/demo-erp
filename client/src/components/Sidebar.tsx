@@ -1,3 +1,4 @@
+import { useBrand } from '../context/BrandContext';
 import React, { useEffect, useRef, useState } from 'react';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -12,6 +13,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpen = false, onClose }) => {
+  const { brand, logoSm } = useBrand();
   const { user } = useAuth();
   const { menuItems, otherTools } = getRoleNavigation(user?.role);
   // icon-only rail by default; the toggle reveals names next to the icons
@@ -84,8 +86,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab, isOpe
         {/* Official logo */}
         <div className={`px-3 pt-4 pb-3 flex items-center gap-2 border-b border-white/10 ${wide ? 'justify-between' : 'md:flex-col md:justify-center'} justify-between`}>
           <img
-            src="/logo-sm.png" decoding="async"
-            alt="SIR MV PU College Logo"
+            src={logoSm} decoding="async"
+            alt={`${brand.collegeName} logo`}
             className={`object-contain rounded-[12px] bg-white p-1 ring-2 ring-[#d9a85a]/70 ${wide ? 'w-12 h-12' : 'w-12 h-12 md:w-10 md:h-10'}`}
           />
           <button onClick={toggle} title={pinned ? 'Unpin names' : 'Keep names visible'} aria-label="Toggle sidebar names" className="hidden md:inline-flex p-2 rounded-lg text-white/80 hover:bg-white/10 hover:text-white transition">

@@ -1,3 +1,4 @@
+import { brandName } from '../context/BrandContext';
 import { Staff } from './sampleData';
 import { Classroom } from './classrooms';
 import { ExamPlan, fmtTime } from './examPlan';
@@ -8,7 +9,7 @@ type Doc = import('jspdf').jsPDF;
 const dateText = (p: ExamPlan) => new Date(`${p.date}T00:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 const header = (d: Doc, title: string, p: ExamPlan) => {
-  d.setFillColor(140, 17, 24); d.rect(0, 0, 210, 22, 'F'); d.setTextColor(255); d.setFont('helvetica', 'bold'); d.setFontSize(14); d.text('SIR MV PU College', 14, 10);
+  d.setFillColor(140, 17, 24); d.rect(0, 0, 210, 22, 'F'); d.setTextColor(255); d.setFont('helvetica', 'bold'); d.setFontSize(14); d.text(brandName(), 14, 10);
   d.setFontSize(10); d.setFont('helvetica', 'normal'); d.text(title, 14, 17); d.setTextColor(30);
   d.setFont('helvetica', 'bold'); d.setFontSize(12); d.text(p.name, 14, 31);
   d.setFont('helvetica', 'normal'); d.setFontSize(9.5); d.text(`${dateText(p)}  |  ${fmtTime(p.start)}  |  ${p.durationMin} minutes`, 14, 37);

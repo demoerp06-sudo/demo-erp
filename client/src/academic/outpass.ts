@@ -1,4 +1,5 @@
 // Outpass records (kept on this device until the database is connected).
+import { brandName, brandCampus } from '../context/BrandContext';
 export interface Outpass {
   id: string; studentId: string; name: string; roll: string; section: string; block: string; floor: string; room: string;
   wardenName: string; parentPhone: string; reason: string; destination: string; outAt: string; returnBy: string;
@@ -29,8 +30,8 @@ export const downloadOutpassPdf = async (o: Outpass) => {
   const doc = new jsPDF({ unit: 'mm', format: 'a5' });
   const W = 148; const red: [number, number, number] = [163, 22, 27];
   doc.setFillColor(...red); doc.rect(0, 0, W, 24, 'F');
-  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text('SIR MV PU College', 10, 11);
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text('Hostel Outpass  |  SIRMV Campus', 10, 18);
+  doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(brandName(), 10, 11);
+  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(`Hostel Outpass  |  ${brandCampus()}`, 10, 18);
   doc.setFontSize(10); doc.text(o.id, W - 10, 11, { align: 'right' });
   doc.setFontSize(9); doc.text(o.status.toUpperCase(), W - 10, 18, { align: 'right' });
   doc.setTextColor(30, 30, 40);

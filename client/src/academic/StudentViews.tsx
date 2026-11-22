@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
-  Student, SubjectName, TestResult, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
+  Student, SubjectName, TestResult, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
 } from './sampleData';
 import { Avatar, ChapterIcon, SubjectIcon, EditableCard, PhotoBox, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
 
@@ -134,13 +134,19 @@ const Documents: React.FC<{ student: Student }> = ({ student }) => (
 const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void; onTest: (id: string) => void; onChapter: (s: SubjectName, c: string) => void }> = ({ student, onSubject, onTest, onChapter }) => {
   const sec = sectionById(student.sectionId)!;
   const allTests = studentTests(student);
-  const groups = useMemo(() => [...new Set(allTests.map((t) => t.group))], [allTests]);
+  const groups = useMemo(() => {
+    const own = examFamily(sectionById(student.sectionId)!);
+    const rank = (g: string) => (/syllabus/.test(g) ? 0 : g === own ? 1 : 2);
+    return [...new Set(allTests.map((t) => t.group))].sort((a, b) => rank(a) - rank(b));
+  }, [allTests, student.sectionId]);
   const [group, setGroup] = useState('All tests');
   const tests = useMemo(() => (group === 'All tests' ? allTests : allTests.filter((t) => t.group === group)), [allTests, group]);
   const board = leaderboard(student.sectionId);
   const me = board.find((b) => b.st.id === student.id)!;
   const [filter, setFilter] = useState<'All' | SubjectName>('All');
-  const subs = filter === 'All' ? sec.subjects : [filter];
+  const groupSubjects = useMemo(() => [...new Set(tests.flatMap((t) => t.subjects.map((x) => x.subject)))], [tests]);
+  const picked = filter !== 'All' && groupSubjects.includes(filter) ? filter : 'All';
+  const subs = picked === 'All' ? groupSubjects : [picked];
 
   const totals = useMemo(() => {
     let c = 0, w = 0, s = 0, mins = 0, marks = 0, max = 0;
@@ -154,12 +160,12 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
       {groups.length > 1 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-bold text-slate-500 mr-1">Tests</span>
-          {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}`}</Chip>)}
+          {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}${g === examFamily(sec) ? ' (your batch)' : ''}`}</Chip>)}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Chip active={filter === 'All'} onClick={() => setFilter('All')}>All</Chip>
-        {sec.subjects.map((s) => <Chip key={s} active={filter === s} onClick={() => setFilter(s)}><span className="inline-flex items-center gap-1.5"><SubjectIcon subject={s} className="w-5 h-5" />{s}</span></Chip>)}
+        <Chip active={picked === 'All'} onClick={() => setFilter('All')}>All</Chip>
+        {groupSubjects.map((s) => <Chip key={s} active={picked === s} onClick={() => setFilter(s)}><span className="inline-flex items-center gap-1.5"><SubjectIcon subject={s} className="w-5 h-5" />{s}</span></Chip>)}
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
         <StatCard label="Class rank" value={me.rank} suffix={`of ${board.length}`} />
@@ -219,7 +225,7 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
 // ---------- subject level ----------
 const SubjectAnalysis: React.FC<{ student: Student; subject: SubjectName; onBack: () => void; onTest: (id: string) => void; onChapter: (c: string) => void }> = ({ student, subject, onBack, onTest, onChapter }) => {
   const tests = studentTests(student);
-  const rows = tests.map((t) => ({ t, s: t.subjects.find((x) => x.subject === subject)! }));
+  const rows = tests.flatMap((t) => { const s = t.subjects.find((x) => x.subject === subject); return s ? [{ t, s }] : []; });
   const chapters = chapterReport(student, subject);
   const ranks = useMemo(() => chapterRanks(student, subject), [student, subject]);
   const sum = rows.reduce((a, r) => ({ c: a.c + r.s.correct, w: a.w + r.s.wrong, k: a.k + r.s.skipped, m: a.m + r.s.marks, x: a.x + r.s.max, mins: a.mins + r.s.mins }), { c: 0, w: 0, k: 0, m: 0, x: 0, mins: 0 });
@@ -228,7 +234,7 @@ const SubjectAnalysis: React.FC<{ student: Student; subject: SubjectName; onBack
   // subject rank within section
   const rank = useMemo(() => {
     const res = sectionResults(student.sectionId);
-    const totals = getStudents(student.sectionId).map((st) => ({ id: st.id, m: res.get(st.id)!.reduce((a, t) => a + t.subjects.find((x) => x.subject === subject)!.marks, 0) })).sort((a, b) => b.m - a.m);
+    const totals = getStudents(student.sectionId).map((st) => ({ id: st.id, m: res.get(st.id)!.reduce((a, t) => a + (t.subjects.find((x) => x.subject === subject)?.marks ?? 0), 0) })).sort((a, b) => b.m - a.m);
     return totals.findIndex((x) => x.id === student.id) + 1;
   }, [student, subject]);
   return (
