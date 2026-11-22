@@ -1,3 +1,4 @@
+import { QText } from '../components/QText';
 import React, { useState, useEffect } from 'react';
 import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
@@ -202,7 +203,7 @@ const TestDetail: React.FC<{ testId: string; onBack: () => void }> = ({ testId, 
           <div className="divide-y divide-slate-50">
             {questions.map((q, i) => (
               <div key={q.id} className="py-2.5 text-xs">
-                <p className="font-semibold text-slate-800">{i + 1}. {q.question_text} <span className="text-slate-500">({q.marks} mk)</span></p>
+                <p className="font-semibold text-slate-800">{i + 1}. <QText text={q.question_text} /> <span className="text-slate-500">({q.marks} mk)</span></p>
                 <p className="text-slate-500 mt-1">A) {q.option_a}  B) {q.option_b}  C) {q.option_c}  D) {q.option_d}</p>
                 {q.correct_option && <p className="text-emerald-600 font-bold mt-0.5">Correct: {q.correct_option}</p>}
               </div>

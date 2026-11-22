@@ -15,6 +15,7 @@ import {
 } from './PrintableQuestionPaper';
 import { PrintableOMRSheet } from './PrintableOMRSheet';
 import { MathRenderer } from './MathRenderer';
+const OcrQuestionBank = React.lazy(() => import('./OcrQuestionBank').then((m) => ({ default: m.OcrQuestionBank })));
 
 export interface GeneratedExamSuite {
   examId: string;
@@ -48,7 +49,7 @@ interface ChapterMeta {
 
 export const QuestionPaperSuite: React.FC = () => {
   // Navigation tabs
-  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved'>('blueprint');
+  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved' | 'ocr'>('blueprint');
   const [activeSetCode, setActiveSetCode] = useState<'P' | 'Q' | 'R' | 'S'>('P');
 
   // Blueprint form state
@@ -441,6 +442,16 @@ export const QuestionPaperSuite: React.FC = () => {
         >
           <Award className="w-3.5 h-3.5" />
           6. OMR Evaluation Grader
+        </button>
+
+        <button
+          onClick={() => setActiveTab('ocr')}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition ${
+            activeTab === 'ocr' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          Scanned (OCR)
         </button>
 
         <button
@@ -1150,6 +1161,10 @@ export const QuestionPaperSuite: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {/* TAB 7: SAVED ARCHIVE */}
       {/* ------------------------------------------------------------- */}
+      {activeTab === 'ocr' && (
+        <React.Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading…</div>}><OcrQuestionBank /></React.Suspense>
+      )}
+
       {activeTab === 'saved' && (
         <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <h2 className="text-sm font-bold text-slate-900">Previously Generated Exam Papers</h2>
