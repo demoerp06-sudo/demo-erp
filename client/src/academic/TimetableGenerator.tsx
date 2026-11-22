@@ -46,6 +46,8 @@ export const TimetableGenerator: React.FC<{ onBack: () => void }> = ({ onBack })
   const [cfg, setCfg] = usePS<GenSettings>('timetable', 'gen', { ...DEFAULTS, sectionIds: sections.map((x) => x.id) });
   const [made, setMade] = useState(loadBlank());
   const [day, setDay] = useState<string>('Mon');
+  const [mode, setMode] = useState<'Day' | 'Week'>('Day');
+  const [weekSec, setWeekSec] = useState('');
   const [cells, setCells] = usePS<Record<string, string>>('timetable', 'cells', {});
   const [rooms, setRooms] = usePS<Record<string, string>>('timetable', 'rooms', {});
   const set = (p: Partial<GenSettings>) => setCfg({ ...cfg, ...p });
@@ -99,13 +101,43 @@ export const TimetableGenerator: React.FC<{ onBack: () => void }> = ({ onBack })
         const shown = isSat ? satur : regular;
         const stds = [...new Set(rows.map((r) => r.std))];
         const classrooms = loadClassrooms();
+        const weekRow = rows.find((r) => r.id === weekSec) || rows[0];
         const roomOf = (id: string, i: number) => rooms[id] ?? classrooms[i]?.name ?? '';
         const th = 'border border-slate-400 px-1 py-1 text-[11px] font-bold text-center align-middle';
         return (
           <Card title="Blank timetable" right={<span className="text-xs text-slate-500">Generated {made.at} · click any box to type a subject or teacher</span>}>
-            <div className="flex flex-wrap gap-1.5 mb-3">{made.settings.days.map((d) => <Chip key={d} active={day === d} onClick={() => setDay(d)}>{d}</Chip>)}</div>
-            <div className="overflow-x-auto rounded-lg border border-slate-400 bg-white">
-              <div className="bg-slate-200 text-center font-heading font-black text-lg py-1.5 border-b border-slate-400">TIME TABLE UPDATED ON {new Date().toLocaleDateString('en-GB')} · {isSat ? 'SATURDAY' : day.toUpperCase()}</div>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mb-3">
+              <div role="tablist" aria-label="Timetable view" className="inline-flex rounded-xl border border-[#ded9cf] bg-white p-0.5">
+                {(['Day', 'Week'] as const).map((m) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${mode === m ? 'bg-[#a3161b] text-white' : 'text-slate-600 hover:text-[#a3161b]'}`}>{m}</button>)}
+              </div>
+              {mode === 'Day'
+                ? <div className="flex flex-wrap gap-1.5">{made.settings.days.map((d) => <Chip key={d} active={day === d} onClick={() => setDay(d)}>{d}</Chip>)}</div>
+                : <div className="flex flex-wrap gap-1.5">{rows.map((r) => <Chip key={r.id} active={weekRow.id === r.id} onClick={() => setWeekSec(r.id)}>{r.title.replace(/^(\d+)(st|nd|th) - /, '$1th ')}</Chip>)}</div>}
+            </div>
+            {mode === 'Week' ? (
+              <div className="overflow-x-auto rounded-lg border border-slate-400 bg-white">
+                <div className="bg-slate-200 text-center font-heading font-black text-lg py-1.5 border-b border-slate-400">WEEKLY TIME TABLE · {weekRow.title.replace(/^(\d+)(st|nd|th) - /, '$1th ').toUpperCase()}</div>
+                <table className="border-collapse text-xs min-w-[900px] w-full">
+                  <thead>
+                    <tr>
+                      <th className={`${th} bg-[#fde3c8] w-20`}>DAY</th>
+                      {regular.map((x) => <th key={x.key} className={`${th} ${x.kind === 'class' ? 'bg-[#f3cfcf]' : 'bg-slate-300 w-8'}`}>{x.kind === 'class' ? <>{x.label}<span className="block font-medium text-slate-600">{short(x.start)} to {short(x.end)}</span></> : <span className="[writing-mode:vertical-rl] mx-auto">{x.label}</span>}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {made.settings.days.map((d) => (
+                      <tr key={d}>
+                        <td className="border border-slate-400 px-2 py-2 font-bold bg-[#fde3c8] text-center">{d}{d === 'Sat' && <span className="block text-[10px] font-medium text-slate-600">{made.settings.satPeriodMin ?? 30} min periods</span>}</td>
+                        {regular.map((x) => x.kind !== 'class'
+                          ? <td key={x.key} className="border border-slate-400 bg-slate-300" />
+                          : <td key={x.key} className="border border-slate-400 p-0"><input aria-label={`${d} ${x.label}`} value={cells[`${d}|${weekRow.id}|${x.key}`] || ''} onChange={(e) => setCells((p) => ({ ...p, [`${d}|${weekRow.id}|${x.key}`]: e.target.value }))} className="w-full min-w-[72px] bg-transparent text-center text-[11px] px-1 py-3 outline-none focus:bg-[#fff6e0]" /></td>)}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-400 bg-white">              <div className="bg-slate-200 text-center font-heading font-black text-lg py-1.5 border-b border-slate-400">TIME TABLE UPDATED ON {new Date().toLocaleDateString('en-GB')} · {isSat ? 'SATURDAY' : day.toUpperCase()}</div>
               <table className="border-collapse text-xs min-w-[980px] w-full">
                 <thead>
                   <tr>
@@ -131,6 +163,7 @@ export const TimetableGenerator: React.FC<{ onBack: () => void }> = ({ onBack })
                 </tbody>
               </table>
             </div>
+            )}
             <p className="text-[11px] text-slate-500 mt-2">Grey columns are the washroom and lunch breaks. The top time row is the regular day, the second row is Saturday.</p>
           </Card>
         );

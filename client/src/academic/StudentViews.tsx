@@ -238,6 +238,30 @@ const Overview: React.FC<{ student: Student; group: string; setGroup: (g: string
         </div>
         <p className="text-[11px] text-slate-500 mt-3">Showing the weakest chapters first.</p>
       </Card>
+
+      <Card title="Tests report" right={<span className="text-[11px] text-slate-500">{tests.length} tests · tap a row for the full test report</span>}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead><tr className="text-left text-slate-500 border-b border-[#f0ebe4]">
+              <th className="py-2 pr-3">Test</th><th className="pr-3">Date</th>
+              {subs.map((sb) => <th key={sb} className="pr-3">{sb === 'Mathematics' ? 'Maths' : sb === 'Computer Science' ? 'CS' : sb.slice(0, 4)}</th>)}
+              <th className="pr-3">Marks</th><th className="pr-3">%</th><th className="pr-3">Rank</th><th className="pr-3">Correct</th><th className="pr-3">Wrong</th><th>Blank</th>
+            </tr></thead>
+            <tbody>
+              {tests.map((t) => (
+                <tr key={t.id} onClick={() => onTest(t.id)} className="border-b border-[#f7f2ec] hover:bg-[#fff6f4] cursor-pointer">
+                  <td className="py-2 pr-3 font-semibold text-slate-800 whitespace-nowrap">{t.name}</td><td className="pr-3 text-slate-500 whitespace-nowrap">{t.date}</td>
+                  {subs.map((sb) => { const r = t.subjects.find((x) => x.subject === sb); return <td key={sb} className="pr-3">{r ? `${r.marks}/${r.max}` : '-'}</td>; })}
+                  <td className="pr-3 font-semibold whitespace-nowrap">{t.marks}/{t.max}</td>
+                  <td className="pr-3"><Pill tone={t.percent >= 70 ? 'green' : t.percent >= 45 ? 'amber' : 'red'}>{t.percent}%</Pill></td>
+                  <td className="pr-3">{t.rank}<span className="text-slate-400">/{t.classSize}</span></td>
+                  <td className="pr-3 text-emerald-700">{t.correct}</td><td className="pr-3 text-red-600">{t.wrong}</td><td className="text-amber-600">{t.skipped}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
     </div>
   );
 };
