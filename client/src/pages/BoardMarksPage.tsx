@@ -3,8 +3,9 @@ import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, ArrowLeft, BookOpen, Upload, Eye, Save, Pencil } from 'lucide-react';
+import { StandardIcon, PickCard, PageHead, Chip } from '../academic/ui';
 
-export const BoardMarksPage: React.FC = () => {
+const CyclesView: React.FC = () => {
   const { currentBranch } = useAuth();
   const [cycles, setCycles] = useState<any[]>([]);
   const [showAdd, setShowAdd] = useState(false);
@@ -213,26 +214,38 @@ const CycleDetail: React.FC<{ cycleId: string; branchId: string; onBack: () => v
   );
 };
 
-const MarksEntry: React.FC<{ examSubjectId: string; onBack: () => void }> = ({ examSubjectId, onBack }) => {
+interface EntryScope { sectionId?: string; batchId?: string }
+
+const MarksEntry: React.FC<{ examSubjectId: string; scope?: EntryScope; onBack: () => void; backLabel?: string; onAnother?: () => void }> = ({ examSubjectId, scope, onBack, backLabel = 'Back to Subjects', onAnother }) => {
   const [examSubject, setExamSubject] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);
-  const [edits, setEdits] = useState<Record<string, number>>({});
+  const [edits, setEdits] = useState<Record<string, number | null>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [uploadingFor, setUploadingFor] = useState<string | null>(null);
 
   const load = async () => {
-    const res = await apiFetch<any>(`/board-marks/entry/${examSubjectId}`);
+    const qs = new URLSearchParams();
+    if (scope?.sectionId) qs.set('section_id', scope.sectionId);
+    if (scope?.batchId) qs.set('batch_id', scope.batchId);
+    const res = await apiFetch<any>(`/board-marks/entry/${examSubjectId}${qs.toString() ? `?${qs}` : ''}`);
     setExamSubject(res.examSubject); setStudents(res.students || []);
   };
-  useEffect(() => { load(); }, [examSubjectId]);
+  useEffect(() => { load().catch((e) => showToast(e.message, 'error')); }, [examSubjectId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const max = Number(examSubject?.max_marks || 100);
+  const valueOf = (s: any): number | null => (s.student_id in edits ? edits[s.student_id] : s.marks_obtained == null ? null : Number(s.marks_obtained));
+  const pct = (v: number | null) => (v == null ? null : Math.round((v / max) * 1000) / 10);
+  const tooHigh = students.filter((s) => { const v = valueOf(s); return v != null && (v < 0 || v > max); });
 
   const save = async () => {
+    const records = Object.entries(edits).filter(([, v]) => v != null).map(([student_id, marks_obtained]) => ({ student_id, marks_obtained }));
+    if (records.length === 0) { showToast('Enter marks for at least one student first.', 'error'); return; }
+    if (tooHigh.length) { showToast(`Marks must be between 0 and ${max}. Check ${tooHigh[0].name}.`, 'error'); return; }
     setIsSaving(true);
     try {
-      const records = Object.entries(edits).map(([student_id, marks_obtained]) => ({ student_id, marks_obtained }));
-      if (records.length === 0) { setIsSaving(false); return; }
       await apiFetch(`/board-marks/entry/${examSubjectId}`, { method: 'POST', body: JSON.stringify({ records }) });
-      setEdits({}); load();
+      setEdits({}); setSaved(true); await load(); showToast('Marks saved', 'success');
     } catch (err: any) { showToast(err.message, 'error'); } finally { setIsSaving(false); }
   };
 
@@ -245,58 +258,205 @@ const MarksEntry: React.FC<{ examSubjectId: string; onBack: () => void }> = ({ e
     } catch (err: any) { showToast(err.message, 'error'); } finally { setUploadingFor(null); }
   };
 
-  if (!examSubject) return <div className="text-sm text-slate-500 text-center py-16">Loading...</div>;
+  if (!examSubject) return <div className="text-sm text-slate-500 text-center py-16">Loading…</div>;
+
+  const entered = students.map(valueOf).filter((v): v is number => v != null);
+  const avg = entered.length ? Math.round((entered.reduce((a, b) => a + b, 0) / entered.length / max) * 1000) / 10 : null;
+  const passed = entered.filter((v) => v >= Number(examSubject.passing_marks)).length;
 
   return (
-    <div className="space-y-5 max-w-4xl mx-auto">
+    <div className="space-y-5 max-w-5xl mx-auto">
       <button onClick={onBack} className="flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="w-3.5 h-3.5" /> Back to Subjects
+        <ArrowLeft className="w-3.5 h-3.5" /> {backLabel}
       </button>
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-slate-900">{examSubject.exam_name} — {examSubject.subject_name} ({examSubject.class_name})</h2>
-        <button onClick={save} disabled={isSaving} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition disabled:opacity-50">
-          <Save className="w-3.5 h-3.5" /> {isSaving ? 'Saving...' : 'Save Marks'}
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">{examSubject.exam_name}: {examSubject.subject_name}</h2>
+          <p className="text-xs text-slate-500">{examSubject.class_name}{examSubject.exam_date ? ` · ${String(examSubject.exam_date).slice(0, 10)}` : ''} · Max {max} · Pass {examSubject.passing_marks}</p>
+        </div>
+        <div className="flex gap-2">
+          {onAnother && <button onClick={onAnother} className="px-4 py-2 border border-slate-200 bg-white text-slate-700 font-bold rounded-xl text-xs hover:bg-slate-50">Enter another subject</button>}
+          <button onClick={save} disabled={isSaving} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition disabled:opacity-50">
+            <Save className="w-3.5 h-3.5" /> {isSaving ? 'Saving…' : 'Save marks'}
+          </button>
+        </div>
       </div>
+
+      {(saved || entered.length > 0) && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+          {[['Marks entered', `${entered.length} / ${students.length}`], ['Class average', avg == null ? '-' : `${avg}%`], ['Passed', `${passed}`], ['Below pass mark', `${entered.length - passed}`]].map(([k, v]) => (
+            <div key={k} className="rounded-2xl bg-white border border-slate-200 p-3"><div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">{k}</div><div className="text-lg font-extrabold text-slate-900">{v}</div></div>
+          ))}
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-        <table className="w-full text-xs">
-          <thead className="bg-slate-50 text-slate-500">
-            <tr><th className="text-left p-3">Register No.</th><th className="text-left p-3">Name</th><th className="text-left p-3">Section</th><th className="text-left p-3">Marks (/{examSubject.max_marks})</th><th className="text-left p-3">Evaluated Paper</th></tr>
-          </thead>
-          <tbody>
-            {students.map((s) => (
-              <tr key={s.student_id} className="border-t border-slate-50">
-                <td className="p-3 font-mono">{s.register_number}</td>
-                <td className="p-3 font-semibold">{s.name}</td>
-                <td className="p-3">{s.section_name}</td>
-                <td className="p-3">
-                  <input
-                    type="number"
-                    defaultValue={s.marks_obtained ?? ''}
-                    onChange={(e) => setEdits((prev) => ({ ...prev, [s.student_id]: Number(e.target.value) }))}
-                    className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs outline-none"
-                  />
-                </td>
-                <td className="p-3">
-                  <div className="flex items-center gap-1.5">
-                    {s.evaluated_paper_url && (
-                      <a href={s.evaluated_paper_url} target="_blank" rel="noreferrer" className="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg"><Eye className="w-3 h-3 text-slate-600" /></a>
-                    )}
-                    <label className="p-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-lg cursor-pointer">
-                      <Upload className="w-3 h-3 text-indigo-600" />
-                      <input type="file" className="hidden" disabled={uploadingFor === s.student_id} onChange={(e) => e.target.files?.[0] && uploadPaper(s.student_id, e.target.files[0])} />
-                    </label>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {students.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-slate-500">No students in this class.</td></tr>}
-          </tbody>
-        </table>
+          <table className="w-full text-xs min-w-[620px]">
+            <thead className="bg-slate-50 text-slate-500">
+              <tr><th className="text-left p-3 w-14">Sl No</th><th className="text-left p-3">Register No.</th><th className="text-left p-3">Name</th><th className="text-left p-3">Section</th><th className="text-left p-3">Marks (/{max})</th><th className="text-left p-3">Percentage</th><th className="text-left p-3">Paper</th></tr>
+            </thead>
+            <tbody>
+              {students.map((s, i) => {
+                const v = valueOf(s); const p = pct(v); const bad = v != null && (v < 0 || v > max);
+                return (
+                  <tr key={s.student_id} className="border-t border-slate-50">
+                    <td className="p-3 tabular-nums text-slate-500">{i + 1}</td>
+                    <td className="p-3 font-mono">{s.register_number}</td>
+                    <td className="p-3 font-semibold">{s.name}</td>
+                    <td className="p-3">{s.section_name}{s.batch_name ? <span className="text-slate-500"> · {s.batch_name}</span> : null}</td>
+                    <td className="p-3">
+                      <input type="number" inputMode="decimal" min={0} max={max} step="0.5" defaultValue={s.marks_obtained ?? ''} aria-label={`Marks for ${s.name}`}
+                        onChange={(e) => setEdits((prev) => ({ ...prev, [s.student_id]: e.target.value === '' ? null : Number(e.target.value) }))}
+                        className={`w-20 bg-slate-50 border rounded-lg px-2 py-1 text-xs outline-none ${bad ? 'border-rose-400' : 'border-slate-200'}`} />
+                    </td>
+                    <td className={`p-3 font-bold tabular-nums ${p == null ? 'text-slate-300' : bad ? 'text-rose-600' : v! >= Number(examSubject.passing_marks) ? 'text-emerald-700' : 'text-amber-700'}`}>{p == null ? '-' : `${p}%`}</td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-1.5">
+                        {s.evaluated_paper_url && <a href={s.evaluated_paper_url} target="_blank" rel="noreferrer" aria-label="View paper" className="p-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg"><Eye className="w-3 h-3 text-slate-600" /></a>}
+                        <label className="p-1.5 bg-indigo-50 hover:bg-indigo-100 rounded-lg cursor-pointer" aria-label="Upload paper">
+                          <Upload className="w-3 h-3 text-indigo-600" />
+                          <input type="file" className="hidden" disabled={uploadingFor === s.student_id} onChange={(e) => e.target.files?.[0] && uploadPaper(s.student_id, e.target.files[0])} />
+                        </label>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {students.length === 0 && <tr><td colSpan={7} className="p-8 text-center text-slate-500">No students match this class, section and batch.</td></tr>}
+            </tbody>
+          </table>
         </div>
       </div>
+    </div>
+  );
+};
+
+// ---- guided entry: class, section, batch, exam details, then the student list ----
+const plural = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
+const classIconId = (name: string) => (/2|II/i.test(name) ? '12' : '11');
+type Step = 'class' | 'section' | 'batch' | 'details' | 'entry';
+interface ScopeRow { class_id: string; section_id: string; batch_id: string; students: number }
+
+const MarksWizard: React.FC = () => {
+  const { currentBranch } = useAuth();
+  const branchId = currentBranch?.id || '';
+  const [meta, setMeta] = useState<any>(null);
+  const [scope, setScope] = useState<ScopeRow[]>([]);
+  const [cycles, setCycles] = useState<any[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [step, setStep] = useState<Step>('class');
+  const [sel, setSel] = useState<{ classId?: string; sectionId?: string; batchId?: string }>({});
+  const [form, setForm] = useState<any>({ exam_name: '', academic_year: '2026-27', exam_date: new Date().toISOString().slice(0, 10), subject_id: '', max_marks: 100, passing_marks: 35 });
+  const [entry, setEntry] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = () => {
+    setFailed(false);
+    Promise.all([
+      apiFetch<any>(`/branches/${branchId}/meta`), apiFetch<any>(`/board-marks/scope?branch_id=${branchId}`), apiFetch<any>(`/board-marks/cycles?branch_id=${branchId}`)
+    ]).then(([m, sc, cy]) => { setMeta(m); setScope(sc.scope || []); setCycles(cy.cycles || []); }).catch(() => setFailed(true));
+  };
+  useEffect(() => { if (branchId) load(); }, [branchId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const count = (f: (r: ScopeRow) => boolean) => scope.filter(f).reduce((a, r) => a + r.students, 0);
+  const cls = meta?.classes?.find((c: any) => c.id === sel.classId);
+  const sec = meta?.sections?.find((s: any) => s.id === sel.sectionId);
+  const batch = meta?.batches?.find((b: any) => b.id === sel.batchId);
+  const crumbs = [
+    { label: 'Class', onClick: () => { setSel({}); setStep('class'); } },
+    ...(cls ? [{ label: cls.name, onClick: () => { setSel({ classId: cls.id }); setStep('section'); } }] : []),
+    ...(sec ? [{ label: `Section ${sec.name}`, onClick: () => { setSel({ classId: cls.id, sectionId: sec.id }); setStep('batch'); } }] : []),
+    ...(step !== 'class' && step !== 'section' && step !== 'batch' ? [{ label: batch ? batch.name : 'All batches' }] : [])
+  ];
+
+  const start = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true);
+    try {
+      const r = await apiFetch<any>('/board-marks/setup', { method: 'POST', body: JSON.stringify({ ...form, branch_id: branchId, class_id: sel.classId, max_marks: Number(form.max_marks), passing_marks: Number(form.passing_marks) }) });
+      setEntry(r.examSubjectId); setStep('entry');
+    } catch (err: any) { showToast(err.message, 'error'); } finally { setBusy(false); }
+  };
+
+  if (failed) return <p className="text-sm text-rose-600 text-center py-10">Could not load classes. <button onClick={load} className="underline font-semibold">Retry</button></p>;
+  if (!meta) return <p className="text-sm text-slate-500 text-center py-10">Loading classes…</p>;
+
+  if (step === 'entry' && entry) {
+    return <MarksEntry examSubjectId={entry} scope={{ sectionId: sel.sectionId, batchId: sel.batchId }} backLabel="Back to exam details" onBack={() => setStep('details')} onAnother={() => { setForm((f: any) => ({ ...f, subject_id: '' })); setStep('details'); }} />;
+  }
+
+  const field = 'w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-indigo-400';
+  return (
+    <div className="space-y-5 max-w-5xl mx-auto">
+      {step !== 'class' && <PageHead title={step === 'section' ? 'Choose the section' : step === 'batch' ? 'Choose the batch' : 'Exam details'} sub={step === 'details' ? 'Fill these in, then you will see the student list.' : undefined} crumbs={crumbs}
+        onBack={() => setStep(step === 'details' ? 'batch' : step === 'batch' ? 'section' : 'class')} />}
+
+      {step === 'class' && (
+        <>
+          <p className="text-sm text-slate-600">Choose the class to enter board exam marks for.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {meta.classes.map((c: any) => <PickCard key={c.id} icon={<StandardIcon id={classIconId(c.name)} />} title={c.name} lines={[plural(count((r) => r.class_id === c.id))]} onClick={() => { setSel({ classId: c.id }); setStep('section'); }} />)}
+          </div>
+        </>
+      )}
+
+      {step === 'section' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {meta.sections.filter((s: any) => s.class_id === sel.classId).map((s: any) => (
+            <PickCard key={s.id} icon={<StandardIcon id={classIconId(cls?.name || '')} className="w-14 h-14" />} title={`Section ${s.name}`} lines={[plural(count((r) => r.section_id === s.id))]} onClick={() => { setSel({ ...sel, sectionId: s.id }); setStep('batch'); }} />
+          ))}
+          {meta.sections.filter((s: any) => s.class_id === sel.classId).length === 0 && <p className="text-sm text-slate-500 col-span-full text-center py-8">This class has no sections yet.</p>}
+        </div>
+      )}
+
+      {step === 'batch' && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          {meta.batches.filter((b: any) => count((r) => r.section_id === sel.sectionId && r.batch_id === b.id) > 0).map((b: any) => (
+            <PickCard key={b.id} icon={<BatchBadge name={b.name} />} title={b.name} lines={[plural(count((r) => r.section_id === sel.sectionId && r.batch_id === b.id))]} onClick={() => { setSel({ ...sel, batchId: b.id }); setStep('details'); }} />
+          ))}
+          <PickCard icon={<BatchBadge name="All" />} title="All batches" lines={[plural(count((r) => r.section_id === sel.sectionId))]} onClick={() => { setSel({ ...sel, batchId: undefined }); setStep('details'); }} />
+        </div>
+      )}
+
+      {step === 'details' && (
+        <form onSubmit={start} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 max-w-2xl">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Exam name
+              <input required list="board-exam-names" value={form.exam_name} onChange={(e) => setForm({ ...form, exam_name: e.target.value })} placeholder="e.g. Cycle 1 or Preparatory Exam" className={field} />
+              <datalist id="board-exam-names">{cycles.map((c) => <option key={c.id} value={c.name} />)}</datalist>
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">Exam date<input required type="date" value={form.exam_date} onChange={(e) => setForm({ ...form, exam_date: e.target.value })} className={field} /></label>
+            <label className="block text-xs font-semibold text-slate-600">Academic year<input value={form.academic_year} onChange={(e) => setForm({ ...form, academic_year: e.target.value })} className={field} /></label>
+            <label className="block text-xs font-semibold text-slate-600 sm:col-span-2">Subject
+              <select required value={form.subject_id} onChange={(e) => setForm({ ...form, subject_id: e.target.value })} className={field}>
+                <option value="">Select subject</option>
+                {meta.subjects.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-xs font-semibold text-slate-600">Max marks<input required type="number" min={1} value={form.max_marks} onChange={(e) => setForm({ ...form, max_marks: e.target.value })} className={field} /></label>
+            <label className="block text-xs font-semibold text-slate-600">Passing marks<input required type="number" min={0} value={form.passing_marks} onChange={(e) => setForm({ ...form, passing_marks: e.target.value })} className={field} /></label>
+          </div>
+          <p className="text-xs text-slate-500">{cls?.name} · Section {sec?.name} · {batch ? batch.name : 'All batches'}</p>
+          <button disabled={busy} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold rounded-xl text-xs">{busy ? 'Opening…' : 'Show student list'}</button>
+        </form>
+      )}
+    </div>
+  );
+};
+
+const BatchBadge: React.FC<{ name: string }> = ({ name }) => (
+  <span className="w-14 h-14 rounded-2xl bg-[#a3161b] text-white inline-flex items-center justify-center text-[11px] font-extrabold tracking-wide text-center leading-tight px-1">{name.length > 8 ? name.slice(0, 7) : name}</span>
+);
+
+export const BoardMarksPage: React.FC = () => {
+  const [mode, setMode] = useState<'enter' | 'cycles'>('enter');
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-1.5">
+        <Chip active={mode === 'enter'} onClick={() => setMode('enter')}>Enter marks</Chip>
+        <Chip active={mode === 'cycles'} onClick={() => setMode('cycles')}>Exam cycles</Chip>
+      </div>
+      {mode === 'enter' ? <MarksWizard /> : <CyclesView />}
     </div>
   );
 };

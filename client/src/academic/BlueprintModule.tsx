@@ -8,6 +8,8 @@ import { HallModel } from './ClassModel';
 import { loadPlan } from './examPlan';
 import { Blueprint as HostelBlueprint } from './HostelAcademic';
 import { Card, PageHead, TabBar } from './ui';
+import { BranchPicker, BuildingInfo } from './BranchBlueprint';
+import { activeSiteId, setActiveSiteId } from './sites';
 
 const field = 'mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]';
 const Num: React.FC<{ label: string; value: number; min?: number; max?: number; onChange: (n: number) => void }> = ({ label, value, min = 1, max = 99, onChange }) => (
@@ -15,12 +17,15 @@ const Num: React.FC<{ label: string; value: number; min?: number; max?: number; 
 );
 
 export const BlueprintModule: React.FC<{ onExit: () => void }> = ({ onExit }) => {
-  const [tab, setTab] = usePS('blueprint', 'tab', 'Classroom blueprint');
+  const [tab, setTab] = usePS('blueprint', 'tab', 'Building info');
+  const [siteId, setSite] = useState(activeSiteId());
+  const pick = (id: string) => { setActiveSiteId(id); setSite(id); };
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title="Blueprint" sub="Enter your floors, rooms and capacity once. Classes, exams and hostel use it." onBack={onExit} />
-      <TabBar items={['Classroom blueprint', 'Hostel room blueprint']} value={tab} onChange={setTab} />
-      {tab === 'Classroom blueprint' ? <ClassSide /> : <HostelSide />}
+      <PageHead title="Blueprint" sub="Pick a branch, add its buildings, then enter floors, rooms and capacity. Classes, exams and hostel use it." onBack={onExit} />
+      <BranchPicker siteId={siteId} onPick={pick} />
+      <TabBar items={['Building info', 'Classroom blueprint', 'Hostel room blueprint']} value={tab} onChange={setTab} />
+      {tab === 'Building info' ? <BuildingInfo key={siteId} siteId={siteId} /> : tab === 'Classroom blueprint' ? <ClassSide key={siteId} /> : <HostelSide />}
     </div>
   );
 };

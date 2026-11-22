@@ -240,7 +240,7 @@ export const standardStudents = (stdId: string) => allSections().filter((s) => s
 export interface QResult { n: number; subject: SubjectName; chapter: string; status: 'correct' | 'wrong' | 'skipped'; marked: string; key: string; secs: number }
 export interface SubjectResult { subject: SubjectName; total: number; correct: number; wrong: number; skipped: number; marks: number; max: number; mins: number }
 export interface TestResult {
-  id: string; name: string; date: string; kind: string; marks: number; max: number; percent: number; rank: number; classSize: number;
+  id: string; name: string; date: string; kind: string; group: string; marks: number; max: number; percent: number; rank: number; classSize: number;
   percentile: number; correct: number; wrong: number; skipped: number; accuracy: number; mins: number; subjects: SubjectResult[]; questions: QResult[];
 }
 export const CHAPTERS: Record<string, string[]> = {
@@ -255,6 +255,22 @@ const TESTS = [
   ['Part Test 1', 'Part', '2026-08-22'], ['Weekly Test 6', 'Weekly', '2026-09-05'], ['Grand Test 1', 'Grand', '2026-09-19'], ['Part Test 2', 'Part', '2026-10-03'],
   ['Weekly Test 8', 'Weekly', '2026-10-10'], ['Grand Test 2', 'Grand', '2026-10-17'], ['Unit Test 3', 'Unit', '2026-10-24'], ['Grand Test 3', 'Grand', '2026-10-31'],
 ];
+type TestDef = [name: string, kind: string, date: string, group: string];
+export const examFamily = (sec: SectionDef): '' | 'NEET' | 'JEE' | 'KCET' => (/NEET/i.test(sec.batch) ? 'NEET' : /JEE/i.test(sec.batch) ? 'JEE' : /KCET/i.test(sec.batch) ? 'KCET' : '');
+const PU1_TESTS: [string, string][] = [['1st PU Syllabus Test 1', '2026-07-11'], ['1st PU Syllabus Test 2', '2026-08-15'], ['1st PU Syllabus Test 3', '2026-09-12']];
+const testCache = new Map<string, TestDef[]>();
+// Everyone writes the regular tests of their own class. 2nd PU and LT students also write 1st PU syllabus tests. Every student gets mock tests for their NEET, JEE or KCET batch.
+export const testsFor = (sec: SectionDef): TestDef[] => {
+  const hit = testCache.get(sec.id); if (hit) return hit;
+  const own = sec.std === '11' ? '1st PU syllabus' : sec.std === '12' ? '2nd PU syllabus' : 'LT syllabus';
+  const list: TestDef[] = TESTS.map(([n, k, d]) => [n, k, d, own]);
+  if (sec.std !== '11') PU1_TESTS.forEach(([n, d]) => list.push([n, 'Syllabus', d, '1st PU syllabus']));
+  const fam = examFamily(sec);
+  if (fam) [[`${fam} Mock Test 1`, '2026-09-26'], [`${fam} Mock Test 2`, '2026-10-31']].forEach(([n, d]) => list.push([n, 'Mock', d, fam]));
+  list.sort((a, b) => (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0));
+  testCache.set(sec.id, list); return list;
+};
+
 const QPS = 25;
 
 const resCache = new Map<string, Map<string, TestResult[]>>();
@@ -264,7 +280,7 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
   const map = new Map<string, TestResult[]>();
   studs.forEach((st) => {
     const r = rng('res-' + st.id);
-    const rows: TestResult[] = TESTS.map(([name, kind, date], ti) => {
+    const rows: TestResult[] = testsFor(sec).map(([name, kind, date, group], ti) => {
       const trend = 1 + (ti - 6) * 0.008;
       const questions: QResult[] = [];
       const subjects: SubjectResult[] = sec.subjects.map((sub) => {
@@ -286,13 +302,13 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
       const marks = subjects.reduce((a, s) => a + s.marks, 0); const max = QPS * 4 * subjects.length;
       const correct = subjects.reduce((a, s) => a + s.correct, 0); const wrong = subjects.reduce((a, s) => a + s.wrong, 0);
       return {
-        id: `${st.id}-t${ti + 1}`, name, kind, date, marks, max, percent: Math.max(0, Math.round((marks / max) * 100)), rank: 0, classSize: studs.length, percentile: 0,
+        id: `${st.id}-t${ti + 1}`, name, kind, group, date, marks, max, percent: Math.max(0, Math.round((marks / max) * 100)), rank: 0, classSize: studs.length, percentile: 0,
         correct, wrong, skipped: QPS * subjects.length - correct - wrong, accuracy: pct(correct, correct + wrong), mins: subjects.reduce((a, s) => a + s.mins, 0), subjects, questions,
       };
     });
     map.set(st.id, rows);
   });
-  TESTS.forEach((_, ti) => {
+  testsFor(sec).forEach((_, ti) => {
     const order = studs.map((s) => ({ id: s.id, m: map.get(s.id)![ti].marks })).sort((a, b) => b.m - a.m);
     order.forEach((o, idx) => { const t = map.get(o.id)![ti]; t.rank = idx + 1; t.percentile = Math.round(((studs.length - idx - 1) / Math.max(1, studs.length - 1)) * 1000) / 10; });
   });
@@ -312,7 +328,7 @@ export const leaderboard = (sectionId: string): Standing[] => {
 };
 export const sectionTestSummary = (sectionId: string) => {
   const res = sectionResults(sectionId);
-  return TESTS.map(([name], ti) => {
+  return testsFor(sectionById(sectionId)!).map(([name], ti) => {
     const all = Array.from(res.values()).map((v) => v[ti]);
     const avg = Math.round(all.reduce((a, t) => a + t.percent, 0) / all.length);
     const pass = all.filter((t) => t.percent >= 35).length;

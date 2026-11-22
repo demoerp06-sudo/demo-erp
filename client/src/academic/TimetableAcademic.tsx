@@ -2,6 +2,7 @@ import { usePS } from './persist';
 import React, { useState } from 'react';
 import { SLOTS, WEEKDAYS, staffWeekLoad, allSections, getStandards, getTimetables, sectionById, staffById, standardTotals } from './sampleData';
 import { TimetableGenerator } from './TimetableGenerator';
+import { DeptWorkload, collegePeriods, sectionPeriods, teacherPeriods } from './workload';
 import { MyClassGroups } from './ClassPicker';
 import { Avatar, Chip, PageHead, PickCard, Pill, StandardIcon, SubjectIcon, Card } from './ui';
 
@@ -17,6 +18,7 @@ export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; 
         <MySlots staffId={staffId} />
         <h3 className="text-sm font-bold font-heading text-slate-900 -mb-2">Open a class timetable</h3>
         <MyClassGroups only={only} staffId={staffId} onPick={(id) => setNav({ v: 'sec', sec: id })} />
+        <DeptWorkload periods={teacherPeriods(staffId || '')} title="My teaching workload" />
       </div>
     );
   }
@@ -29,6 +31,7 @@ export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {standards.map((s) => { const t = standardTotals(s); return <PickCard key={s.id} icon={<StandardIcon id={s.id} />} title={s.full} lines={[`${t.classes} Classes`, `${t.students} Students`]} onClick={() => setNav({ v: 'std', std: s.id })} />; })}
         </div>
+        <DeptWorkload periods={collegePeriods()} title="Department workload, whole college" />
       </div>
     );
   }
@@ -54,6 +57,7 @@ export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; 
       <PageHead title={`${sec.title} timetable`} sub={`${sec.batch} · Class teacher ${ct.name}`} onBack={() => setNav({ v: 'std', std: sec.std })}
         crumbs={[{ label: 'Timetable', onClick: () => setNav({ v: 'home' }) }, { label: sec.std === 'LT' ? 'LT' : sec.std + 'th', onClick: () => setNav({ v: 'std', std: sec.std }) }, { label: sec.title }]} />
       <SectionTimetable sectionId={sec.id} />
+      <DeptWorkload periods={sectionPeriods(sec.id)} title={`Subject workload, ${sec.title}`} subject="Subject" />
     </div>
   );
 };

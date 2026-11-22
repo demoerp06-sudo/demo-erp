@@ -3,6 +3,7 @@ import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
 import { Clock, MapPin, User, CalendarDays } from 'lucide-react';
+import { DeptWorkload, apiPeriods } from '../academic/workload';
 
 interface TimetableEntry {
   id: string;
@@ -175,6 +176,7 @@ export const StudentTimetableView: React.FC = () => {
           </div>
         )}
       </div>
+      {entries.length > 0 && <DeptWorkload periods={apiPeriods(entries)} title="Periods by subject" subject="Subject" />}
     </div>
   );
 };

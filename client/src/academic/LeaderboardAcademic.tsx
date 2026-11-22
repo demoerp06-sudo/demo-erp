@@ -1,19 +1,32 @@
 import React, { useMemo } from 'react';
 import { Trophy } from 'lucide-react';
 import { allSections, getStandards, getStudents, sectionResults } from './sampleData';
-import { Avatar, Card, Chip, PageHead } from './ui';
+import { Avatar, Card, Chip, PageHead, TabBar } from './ui';
 import { usePS } from './persist';
 
 // College-wide leaderboard built from the same test results every other screen uses.
 const STREAMS = ['PCMB', 'PCMC'];
+const TABS = ['Class', 'Sections', 'NEET', 'JEE', 'KCET'];
+const EXAMS = ['NEET', 'JEE', 'KCET'];
 
 export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[] }> = ({ onExit, only }) => {
   const [std, setStd] = usePS<string>('leaderboard', 'std', 'All');
   const [stream, setStream] = usePS<string>('leaderboard', 'stream', 'PCMB');
+  const [tab, setTab] = usePS<string>('leaderboard', 'tab', 'Class');
+  const [secId, setSecId] = usePS<string>('leaderboard', 'sec', '');
   const standards = getStandards();
+  const mine = useMemo(() => allSections().filter((s) => !only || only.includes(s.id)), [only]);
+  const sectionList = mine.filter((s) => std === 'All' || s.std === std);
+  const activeSec = sectionList.find((s) => s.id === secId) ?? sectionList[0];
 
   const rows = useMemo(() => {
-    const secs = allSections().filter((s) => (!only || only.includes(s.id)) && s.stream === stream && (std === 'All' || s.std === std));
+    const inScope = (s: ReturnType<typeof allSections>[number]) => {
+      if (std !== 'All' && s.std !== std) return false;
+      if (tab === 'Class') return s.stream === stream;
+      if (tab === 'Sections') return s.id === activeSec?.id;
+      return s.batch.toUpperCase().includes(tab);
+    };
+    const secs = mine.filter(inScope);
     const list = secs.flatMap((sec) => {
       const res = sectionResults(sec.id);
       return getStudents(sec.id).filter((s) => s.active).map((st) => {
@@ -33,18 +46,28 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
       });
     });
     return list.sort((a, b) => b.percent - a.percent);
-  }, [std, stream, only]);
+  }, [std, stream, tab, mine, activeSec]);
 
   const f = (v: number, d = 2) => v.toFixed(d);
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
       <PageHead title="Leaderboard" sub={`SIR MV PU College · ${rows.length} students · all tests so far`} onBack={onExit} right={<Trophy className="w-6 h-6 text-[#c28535]" />} />
+      <TabBar items={TABS} value={tab} onChange={setTab} />
       <div className="flex flex-wrap items-center gap-2">
         {['All', ...standards.map((s) => s.id)].map((id) => <Chip key={id} active={std === id} onClick={() => setStd(id)}>{id === 'All' ? 'All classes' : standards.find((s) => s.id === id)!.label}</Chip>)}
-        <select value={stream} onChange={(e) => setStream(e.target.value)} className="ml-auto bg-[#a3161b] text-white text-xs font-bold rounded-lg px-3 py-2 outline-none" aria-label="Stream">
-          {STREAMS.map((s) => <option key={s} value={s}>{s}</option>)}
-        </select>
+        {tab === 'Class' && (
+          <select value={stream} onChange={(e) => setStream(e.target.value)} className="ml-auto bg-[#a3161b] text-white text-xs font-bold rounded-lg px-3 py-2 outline-none" aria-label="Stream">
+            {STREAMS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
       </div>
+      {tab === 'Sections' && (
+        <div className="flex flex-wrap gap-2">
+          {sectionList.map((s) => <Chip key={s.id} active={activeSec?.id === s.id} onClick={() => setSecId(s.id)}>{s.title}</Chip>)}
+          {sectionList.length === 0 && <p className="text-xs text-slate-500">No sections in this class.</p>}
+        </div>
+      )}
+      {EXAMS.includes(tab) && <p className="text-xs text-slate-500">Students in {tab} batches, ranked across their sections.</p>}
       <Card className="!p-0 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-center">

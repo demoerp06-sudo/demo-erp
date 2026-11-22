@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { apiFetch } from '../services/api';
 import { showToast } from '../utils/toast';
 import { Clock, MapPin, User, CalendarDays, Layers } from 'lucide-react';
+import { DeptWorkload, apiPeriods } from '../academic/workload';
 
 interface TimetableEntry {
   id: string;
@@ -223,6 +224,8 @@ export const AdminTimetableView: React.FC = () => {
           </div>
         </>
       )}
+      {selectedGroup && <DeptWorkload periods={apiPeriods(selectedGroup.entries)} title={`Subject workload, ${selectedGroup.class_name} ${selectedGroup.section_name}`} subject="Subject" />}
+      <DeptWorkload periods={apiPeriods(groups.flatMap((g) => g.entries))} title="Department workload, all published classes" />
     </div>
   );
 };

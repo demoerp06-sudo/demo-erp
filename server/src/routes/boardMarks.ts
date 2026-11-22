@@ -134,17 +134,24 @@ boardMarksRouter.get('/entry/:examSubjectId', authenticate, requireRoles('TEACHE
     return res.status(404).json({ error: 'Cycle subject not found.' });
   }
 
+  const params: any[] = [examSubjectId, examSubject.class_id];
+  let scope = '';
+  const { section_id, batch_id } = req.query as Record<string, string>;
+  if (section_id) { params.push(section_id); scope += ` AND sp.section_id = $${params.length}`; }
+  if (batch_id) { params.push(batch_id); scope += ` AND sp.batch_id = $${params.length}`; }
+
   const students = await query(`
-    SELECT sp.id as student_id, sp.register_number, sp.name, sec.name as section_name,
+    SELECT sp.id as student_id, sp.register_number, sp.name, sec.name as section_name, b.name as batch_name,
            sm.id as marks_id, sm.marks_obtained, sm.grade, sm.teacher_remarks,
            ep.file_url as evaluated_paper_url
     FROM student_profiles sp
     JOIN sections sec ON sp.section_id = sec.id
+    LEFT JOIN batches b ON sp.batch_id = b.id
     LEFT JOIN student_marks sm ON sm.exam_subject_id = $1 AND sm.student_id = sp.id
     LEFT JOIN evaluated_papers ep ON ep.exam_subject_id = $1 AND ep.student_id = sp.id
-    WHERE sp.class_id = $2
-    ORDER BY sec.name ASC, sp.name ASC
-  `, [examSubjectId, examSubject.class_id]);
+    WHERE sp.class_id = $2 AND sp.is_active = 1${scope}
+    ORDER BY sp.register_number ASC, sp.name ASC
+  `, params);
 
   return res.json({ examSubject, students });
 });
@@ -186,6 +193,51 @@ boardMarksRouter.post('/entry/:examSubjectId', authenticate, requireRoles('TEACH
   await logAudit(req, 'BOARD_MARKS_SAVED', 'student_marks', examSubjectId, { count: records.length, class_id: examSubject?.class_id });
 
   return res.json({ success: true, message: 'Board marks saved successfully.' });
+});
+
+// 6b. Student counts per class, section and batch, so the entry flow can show only choices that have students
+boardMarksRouter.get('/scope', authenticate, async (req: AuthRequest, res: Response) => {
+  const branchId = (req.query.branch_id as string) || req.user!.branch_id;
+  const rows = await query(`
+    SELECT sp.class_id, sp.section_id, sp.batch_id, COUNT(*)::int AS students
+    FROM student_profiles sp JOIN classes c ON c.id = sp.class_id
+    WHERE c.branch_id = $1 AND sp.is_active = 1
+    GROUP BY sp.class_id, sp.section_id, sp.batch_id
+  `, [branchId]);
+  return res.json({ scope: rows });
+});
+
+// 6c. One call for the "exam details" step: finds or creates the exam by name, then finds or creates its subject for the class
+boardMarksRouter.post('/setup', authenticate, requireRoles('TEACHER', 'HOD', 'ADMIN'), async (req: AuthRequest, res: Response) => {
+  const { branch_id, exam_name, academic_year, exam_date, subject_id, class_id, max_marks, passing_marks } = req.body;
+  const name = String(exam_name || '').trim();
+  const max = Number(max_marks);
+  const pass = Number(passing_marks ?? 35);
+  if (!name || !subject_id || !class_id || !exam_date) return res.status(400).json({ error: 'Exam name, date, subject and class are required.' });
+  if (!Number.isFinite(max) || max <= 0) return res.status(400).json({ error: 'Max marks must be a number above zero.' });
+  if (!Number.isFinite(pass) || pass < 0 || pass > max) return res.status(400).json({ error: 'Passing marks must be between 0 and the max marks.' });
+
+  const branch = branch_id || req.user!.branch_id;
+  const result = await transaction(async (client) => {
+    let exam = (await client.query(`SELECT id, start_date, end_date FROM exams WHERE branch_id = $1 AND exam_type = $2 AND LOWER(name) = LOWER($3) ORDER BY start_date DESC LIMIT 1`, [branch, EXAM_TYPE, name])).rows[0];
+    if (!exam) {
+      const id = 'exam-board-' + crypto.randomUUID();
+      await client.query(`INSERT INTO exams (id, branch_id, name, exam_type, academic_year, start_date, end_date) VALUES ($1,$2,$3,$4,$5,$6,$6)`, [id, branch, name, EXAM_TYPE, academic_year || '2026-27', exam_date]);
+      exam = { id };
+    } else {
+      await client.query(`UPDATE exams SET start_date = LEAST(start_date, $2::text), end_date = GREATEST(end_date, $2::text) WHERE id = $1`, [exam.id, exam_date]);
+    }
+    let es = (await client.query(`SELECT id FROM exam_subjects WHERE exam_id = $1 AND subject_id = $2 AND class_id = $3`, [exam.id, subject_id, class_id])).rows[0];
+    if (es) {
+      await client.query(`UPDATE exam_subjects SET max_marks = $2, passing_marks = $3, exam_date = $4 WHERE id = $1`, [es.id, max, pass, exam_date]);
+    } else {
+      es = { id: 'es-board-' + crypto.randomUUID() };
+      await client.query(`INSERT INTO exam_subjects (id, exam_id, subject_id, class_id, max_marks, passing_marks, exam_date) VALUES ($1,$2,$3,$4,$5,$6,$7)`, [es.id, exam.id, subject_id, class_id, max, pass, exam_date]);
+    }
+    return { examId: exam.id, examSubjectId: es.id };
+  });
+  await logAudit(req, 'BOARD_EXAM_SETUP', 'exam_subjects', result.examSubjectId, { exam_name: name, class_id, subject_id });
+  return res.json({ success: true, ...result });
 });
 
 // 7. Upload evaluated answer-paper image/PDF for a student's board-exam subject (shown on student/parent profile)

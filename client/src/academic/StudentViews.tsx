@@ -133,7 +133,10 @@ const Documents: React.FC<{ student: Student }> = ({ student }) => (
 // ---------- overview analysis ----------
 const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void; onTest: (id: string) => void; onChapter: (s: SubjectName, c: string) => void }> = ({ student, onSubject, onTest, onChapter }) => {
   const sec = sectionById(student.sectionId)!;
-  const tests = studentTests(student);
+  const allTests = studentTests(student);
+  const groups = useMemo(() => [...new Set(allTests.map((t) => t.group))], [allTests]);
+  const [group, setGroup] = useState('All tests');
+  const tests = useMemo(() => (group === 'All tests' ? allTests : allTests.filter((t) => t.group === group)), [allTests, group]);
   const board = leaderboard(student.sectionId);
   const me = board.find((b) => b.st.id === student.id)!;
   const [filter, setFilter] = useState<'All' | SubjectName>('All');
@@ -148,6 +151,12 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
   const last10 = tests.slice(-10);
   return (
     <div className="space-y-5">
+      {groups.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold text-slate-500 mr-1">Tests</span>
+          {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}`}</Chip>)}
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Chip active={filter === 'All'} onClick={() => setFilter('All')}>All</Chip>
         {sec.subjects.map((s) => <Chip key={s} active={filter === s} onClick={() => setFilter(s)}><span className="inline-flex items-center gap-1.5"><SubjectIcon subject={s} className="w-5 h-5" />{s}</span></Chip>)}
@@ -179,7 +188,7 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
       <div className="grid lg:grid-cols-2 gap-5">
         <Card title="Last 10 tests" right={<span className="text-[11px] text-slate-500">tap a bar for test analysis</span>}>
           <BarChart max={100} data={last10.map((t) => ({
-            label: t.name.replace(/(Unit|Weekly|Part|Grand) Test /, '$1 ').replace('Weekly', 'W').replace('Unit', 'U').replace('Part', 'P').replace('Grand', 'G'),
+            label: t.name.replace(/(Unit|Weekly|Part|Grand) Test /, '$1 ').replace('Weekly', 'W').replace('Unit', 'U').replace('Part', 'P').replace('Grand', 'G').replace('1st PU Syllabus Test', 'PU1 S').replace(' Mock Test ', ' M'),
             title: `${t.name}: ${t.percent}%`, onClick: () => onTest(t.id),
             parts: [{ v: t.percent, color: t.percent >= 70 ? GREEN : t.percent >= 45 ? AMBER : RED }],
           }))} showValues />
