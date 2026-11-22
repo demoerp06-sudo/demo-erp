@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Building2, Check, Pencil, Plus, Trash2 } from 'lucide-react';
 import { BUILDING_USES, Building, CAMPUSES, Site, loadSites, saveSites } from './sites';
 import { Card } from './ui';
@@ -63,6 +63,16 @@ export const BranchPicker: React.FC<{ siteId: string; onPick: (id: string) => vo
   );
 };
 
+// An edit form that scrolls into view and takes focus when it opens, so it is clear the editing panel has opened.
+export const EditSpot: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    ref.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true });
+  }, []);
+  return <div ref={ref} className="scroll-mt-24 rounded-2xl ring-2 ring-[#a3161b]/40 shadow-lg">{children}</div>;
+};
+
 const blank = (): Building => ({ id: '', name: '', use: 'Classrooms', floors: 3, landmark: '', incharge: '', phone: '' });
 
 export const BuildingInfo: React.FC<{ siteId: string }> = ({ siteId }) => {
@@ -104,7 +114,7 @@ export const BuildingInfo: React.FC<{ siteId: string }> = ({ siteId }) => {
         )}
       </Card>
       {form && (
-        <Card title={form.id ? 'Edit building' : 'New building'}>
+        <EditSpot key={form.id || 'new'}><Card title={form.id ? `Editing ${form.name || 'building'}` : 'New building'}>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label className="text-xs text-slate-500 lg:col-span-2">Building name<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Science block" className={field} /></label>
             <label className="text-xs text-slate-500">Used for<select value={form.use} onChange={(e) => setForm({ ...form, use: e.target.value })} className={field}>{BUILDING_USES.map((u) => <option key={u}>{u}</option>)}</select></label>
@@ -117,7 +127,7 @@ export const BuildingInfo: React.FC<{ siteId: string }> = ({ siteId }) => {
             <button disabled={!form.name.trim()} onClick={save} className="px-5 py-2.5 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-40">Save building</button>
             <button onClick={() => setForm(null)} className="px-5 py-2.5 rounded-xl border border-[#ded9cf] text-xs font-semibold text-slate-600">Cancel</button>
           </div>
-        </Card>
+        </Card></EditSpot>
       )}
     </div>
   );

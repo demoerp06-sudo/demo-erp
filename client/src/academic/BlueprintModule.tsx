@@ -8,7 +8,7 @@ import { HallModel } from './ClassModel';
 import { loadPlan } from './examPlan';
 import { Blueprint as HostelBlueprint } from './HostelAcademic';
 import { Card, PageHead, TabBar } from './ui';
-import { BranchPicker, BuildingInfo } from './BranchBlueprint';
+import { BranchPicker, BuildingInfo, EditSpot } from './BranchBlueprint';
 import { activeSiteId, setActiveSiteId } from './sites';
 
 const field = 'mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]';
@@ -101,7 +101,7 @@ const HostelSide: React.FC = () => {
       </Card>
 
       {form && (
-        <Card title={form.editIdx >= 0 ? 'Edit block' : 'New block'}>
+        <EditSpot key={form.editIdx}><Card title={form.editIdx >= 0 ? `Editing ${form.block.name || 'block'}` : 'New block'}>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <label className="text-xs text-slate-500 lg:col-span-2">Block name<input value={form.block.name} onChange={(e) => setForm({ ...form, block: { ...form.block, name: e.target.value } })} placeholder="e.g. NEW CAMPUS - D-BLOCK - 2026-27" className={field} /></label>
             <label className="text-xs text-slate-500">For<select value={form.block.gender} onChange={(e) => setForm({ ...form, block: { ...form.block, gender: e.target.value as 'Male' | 'Female' } })} className={field}><option value="Male">Boys</option><option value="Female">Girls</option></select></label>
@@ -116,7 +116,7 @@ const HostelSide: React.FC = () => {
             <button disabled={!ok} onClick={save} className="px-5 py-2.5 rounded-xl bg-[#a3161b] text-white text-xs font-semibold disabled:opacity-40">Save block</button>
             <button onClick={() => setForm(null)} className="px-5 py-2.5 rounded-xl border border-[#ded9cf] text-xs font-semibold text-slate-600">Cancel</button>
           </div>
-        </Card>
+        </Card></EditSpot>
       )}
       {BLOCKS.length > 0 && <HostelBlueprint key={`bp${ver}`} />}
     </div>
