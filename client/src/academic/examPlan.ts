@@ -1,10 +1,11 @@
+import { activeSiteId, loadSites } from './sites';
 import { SLOTS, Staff, WEEKDAYS, allSections, getStaff, getTimetables } from './sampleData';
 
 // One exam plan saved on this device until the database is connected.
 export type Syllabus = '1st' | '2nd'; // the paper LT (repeater) classes write; 11th and 12th follow their own class
 export interface ExamPlan {
   name: string; date: string; start: string; durationMin: number;
-  syllabus: Syllabus; /* LT paper */ pattern?: 'zigzag' | 'ushape'; sectionIds: string[]; roomIds: string[]; demand: Record<string, number>; // demand = faculty wanted from each department
+  campus?: string; /* site id where the exam is conducted */ syllabus: Syllabus; /* LT paper */ pattern?: 'zigzag' | 'ushape'; sectionIds: string[]; roomIds: string[]; demand: Record<string, number>; // demand = faculty wanted from each department
 }
 export const sectionsFor = () => allSections();
 const KEY = 'mt-exam-plan';
@@ -12,6 +13,7 @@ const KEY = 'mt-exam-plan';
 export const fixPlan = (p: any): ExamPlan => ({
   name: typeof p?.name === 'string' ? p.name : 'Exam', date: typeof p?.date === 'string' ? p.date : todayIso(),
   start: typeof p?.start === 'string' ? p.start : '09:00', durationMin: Number(p?.durationMin) || 180,
+  campus: typeof p?.campus === 'string' && loadSites().some((x) => x.id === p.campus) ? p.campus : activeSiteId(),
   syllabus: p?.syllabus === '1st' ? '1st' : '2nd',
   pattern: p?.pattern === 'ushape' ? 'ushape' : 'zigzag', sectionIds: Array.isArray(p?.sectionIds) ? p.sectionIds : [], roomIds: Array.isArray(p?.roomIds) ? p.roomIds : [],
   demand: p?.demand && typeof p.demand === 'object' ? p.demand : {},

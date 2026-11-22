@@ -19,9 +19,9 @@ export const initScrollReveal = () => {
       h.classList.add('mt-sr'); io.observe(h);
     });
   };
-  let t = 0; const queue = () => { window.clearTimeout(t); t = window.setTimeout(scan, 60); };
+  let t = 0; const queue = () => { window.clearTimeout(t); t = window.setTimeout(scan, 120); };
   new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
   scan();
   // safety: never leave a box hidden if the observer does not fire
-  window.setInterval(() => document.querySelectorAll('.mt-sr:not(.mt-sr-in)').forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) el.classList.add('mt-sr-in'); }), 1500);
+  window.setInterval(() => { if (!document.hidden) document.querySelectorAll('.mt-sr:not(.mt-sr-in)').forEach((el) => { const r = el.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) el.classList.add('mt-sr-in'); }); }, 2500);
 };

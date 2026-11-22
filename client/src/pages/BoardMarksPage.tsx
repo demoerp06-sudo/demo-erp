@@ -335,7 +335,7 @@ const MarksEntry: React.FC<{ examSubjectId: string; scope?: EntryScope; onBack: 
 // ---- guided entry: class, section, batch, exam details, then the student list ----
 const plural = (n: number) => `${n} student${n === 1 ? '' : 's'}`;
 const classIconId = (name: string) => (/2|II/i.test(name) ? '12' : '11');
-type Step = 'class' | 'section' | 'batch' | 'details' | 'entry';
+type Step = 'class' | 'section' | 'details' | 'entry';
 interface ScopeRow { class_id: string; section_id: string; batch_id: string; students: number }
 
 const MarksWizard: React.FC = () => {
@@ -366,8 +366,7 @@ const MarksWizard: React.FC = () => {
   const crumbs = [
     { label: 'Class', onClick: () => { setSel({}); setStep('class'); } },
     ...(cls ? [{ label: cls.name, onClick: () => { setSel({ classId: cls.id }); setStep('section'); } }] : []),
-    ...(sec ? [{ label: `Section ${sec.name}`, onClick: () => { setSel({ classId: cls.id, sectionId: sec.id }); setStep('batch'); } }] : []),
-    ...(step !== 'class' && step !== 'section' && step !== 'batch' ? [{ label: batch ? batch.name : 'All batches' }] : [])
+    ...(sec ? [{ label: `${cls?.name ?? ''} - ${sec.name}`, onClick: () => { setSel({ classId: cls.id, sectionId: sec.id }); setStep('details'); } }] : [])
   ];
 
   const start = async (e: React.FormEvent) => {
@@ -388,33 +387,31 @@ const MarksWizard: React.FC = () => {
   const field = 'w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-indigo-400';
   return (
     <div className="space-y-5 max-w-5xl mx-auto">
-      {step !== 'class' && <PageHead title={step === 'section' ? 'Choose the section' : step === 'batch' ? 'Choose the batch' : 'Exam details'} sub={step === 'details' ? 'Fill these in, then you will see the student list.' : undefined} crumbs={crumbs}
-        onBack={() => setStep(step === 'details' ? 'batch' : step === 'batch' ? 'section' : 'class')} />}
+      {step !== 'class' && <PageHead title={step === 'section' ? `${cls?.name ?? 'Class'} sections` : 'Exam details'} sub={step === 'details' ? 'Fill these in, then you will see the student list.' : undefined} crumbs={crumbs}
+        onBack={() => setStep(step === 'details' ? 'section' : 'class')} />}
 
       {step === 'class' && (
         <>
-          <p className="text-sm text-slate-600">Choose the class to enter board exam marks for.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {meta.classes.map((c: any) => <PickCard key={c.id} icon={<StandardIcon id={classIconId(c.name)} />} title={c.name} lines={[plural(count((r) => r.class_id === c.id))]} onClick={() => { setSel({ classId: c.id }); setStep('section'); }} />)}
+          <p className="text-sm text-slate-600">{meta.classes.length} classes · {count(() => true)} students. Choose a class to enter marks for.</p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {meta.classes.map((c: any) => <PickCard key={c.id} icon={<StandardIcon id={classIconId(c.name)} />} title={c.name} lines={[`${meta.sections.filter((x: any) => x.class_id === c.id).length} Classes`, `${count((r) => r.class_id === c.id)} Students`]} onClick={() => { setSel({ classId: c.id }); setStep('section'); }} />)}
           </div>
         </>
       )}
 
       {step === 'section' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {meta.sections.filter((s: any) => s.class_id === sel.classId).map((s: any) => (
-            <PickCard key={s.id} icon={<StandardIcon id={classIconId(cls?.name || '')} className="w-14 h-14" />} title={`Section ${s.name}`} lines={[plural(count((r) => r.section_id === s.id))]} onClick={() => { setSel({ ...sel, sectionId: s.id }); setStep('batch'); }} />
-          ))}
-          {meta.sections.filter((s: any) => s.class_id === sel.classId).length === 0 && <p className="text-sm text-slate-500 col-span-full text-center py-8">This class has no sections yet.</p>}
-        </div>
-      )}
-
-      {step === 'batch' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {meta.batches.filter((b: any) => count((r) => r.section_id === sel.sectionId && r.batch_id === b.id) > 0).map((b: any) => (
-            <PickCard key={b.id} icon={<BatchBadge name={b.name} />} title={b.name} lines={[plural(count((r) => r.section_id === sel.sectionId && r.batch_id === b.id))]} onClick={() => { setSel({ ...sel, batchId: b.id }); setStep('details'); }} />
-          ))}
-          <PickCard icon={<BatchBadge name="All" />} title="All batches" lines={[plural(count((r) => r.section_id === sel.sectionId))]} onClick={() => { setSel({ ...sel, batchId: undefined }); setStep('details'); }} />
+          {meta.sections.filter((x: any) => x.class_id === sel.classId).map((x: any) => {
+            const inSec = meta.batches.filter((bt: any) => count((r) => r.section_id === x.id && r.batch_id === bt.id) > 0).map((bt: any) => bt.name);
+            return (
+              <button key={x.id} onClick={() => { setSel({ ...sel, sectionId: x.id, batchId: undefined }); setStep('details'); }} className="mt-tile mt-tile-card text-left rounded-2xl bg-white p-4">
+                <p className="text-sm font-bold text-slate-900 font-heading">{cls?.name} - {x.name}</p>
+                <p className="text-[11px] text-slate-500">{inSec.length ? inSec.join(' · ') : 'No batches yet'}</p>
+                <p className="mt-4 text-xs text-slate-600">Total students: <b className="text-slate-900">{count((r) => r.section_id === x.id)}</b></p>
+              </button>
+            );
+          })}
+          {meta.sections.filter((x: any) => x.class_id === sel.classId).length === 0 && <p className="text-sm text-slate-500 col-span-full text-center py-8">This class has no sections yet.</p>}
         </div>
       )}
 
@@ -436,7 +433,16 @@ const MarksWizard: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-600">Max marks<input required type="number" min={1} value={form.max_marks} onChange={(e) => setForm({ ...form, max_marks: e.target.value })} className={field} /></label>
             <label className="block text-xs font-semibold text-slate-600">Passing marks<input required type="number" min={0} value={form.passing_marks} onChange={(e) => setForm({ ...form, passing_marks: e.target.value })} className={field} /></label>
           </div>
-          <p className="text-xs text-slate-500">{cls?.name} · Section {sec?.name} · {batch ? batch.name : 'All batches'}</p>
+          {meta.batches.some((bt: any) => count((r) => r.section_id === sel.sectionId && r.batch_id === bt.id) > 0) && (
+            <div>
+              <p className="text-xs font-semibold text-slate-600 mb-1.5">Batch</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip active={!sel.batchId} onClick={() => setSel({ ...sel, batchId: undefined })}>All batches ({count((r) => r.section_id === sel.sectionId)})</Chip>
+                {meta.batches.filter((bt: any) => count((r) => r.section_id === sel.sectionId && r.batch_id === bt.id) > 0).map((bt: any) => <Chip key={bt.id} active={sel.batchId === bt.id} onClick={() => setSel({ ...sel, batchId: bt.id })}>{bt.name} ({count((r) => r.section_id === sel.sectionId && r.batch_id === bt.id)})</Chip>)}
+              </div>
+            </div>
+          )}
+          <p className="text-xs text-slate-500">{cls?.name} - {sec?.name} · {batch ? batch.name : 'All batches'}</p>
           <button disabled={busy} className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-bold rounded-xl text-xs">{busy ? 'Opening…' : 'Show student list'}</button>
         </form>
       )}

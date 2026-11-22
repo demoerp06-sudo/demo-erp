@@ -17,6 +17,11 @@ const defaults = (): Classroom[] => {
   for (let f = 0; f < 4; f++) for (let n = 1; n <= 6; n++) out.push({ id: `r${f}${n}`, floor: f, name: `Room ${(f + 1) * 100 + n}`, benches: 14 + ((f * 3 + n * 2) % 7), perBench: 3 });
   return out;
 };
+// Classrooms of one particular campus (each campus keeps its own blueprint).
+export const loadClassroomsFor = (siteId: string): Classroom[] => {
+  try { const v = localStorage.getItem(siteStorageKey(KEY, siteId)); if (v) return (JSON.parse(v) as Classroom[]).map((r) => ({ ...r, perBench: 3 })); } catch { /* ignore */ }
+  return defaults();
+};
 export const hasSavedClassrooms = () => { try { return localStorage.getItem(key()) !== null; } catch { return false; } };
 export const loadClassrooms = (): Classroom[] => {
   try { const v = localStorage.getItem(key()); if (v) return (JSON.parse(v) as Classroom[]).map((r) => ({ ...r, perBench: 3 })); } catch { /* ignore */ }

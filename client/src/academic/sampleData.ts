@@ -286,32 +286,41 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
   const sec = sectionById(sectionId)!; const studs = getStudents(sectionId);
   const map = new Map<string, TestResult[]>();
   studs.forEach((st) => {
-    const r = rng('res-' + st.id);
     const rows: TestResult[] = testsFor(sec).map(([name, kind, date, group], ti) => {
       const trend = 1 + (ti - 6) * 0.008;
-      const questions: QResult[] = [];
-      const subjects: SubjectResult[] = subjectsForGroup(sec, group).map((sub) => {
-        let correct = 0, wrong = 0, skipped = 0, mins = 0;
-        const subAbility = Math.min(0.97, Math.max(0.12, st.ability * trend + (hash(st.id + sub) % 21 - 10) / 100));
-        for (let q = 0; q < QPS; q++) {
-          const diff = r() * 0.6; const x = r();
-          const pc = subAbility * (1 - diff * 0.35);
-          const key = 'ABCD'[Math.floor(r() * 4)];
-          let status: QResult['status']; let marked = '-';
-          if (x < pc) { status = 'correct'; marked = key; correct++; }
-          else if (x < pc + (1 - pc) * 0.62) { status = 'wrong'; marked = 'ABCD'.replace(key, '')[Math.floor(r() * 3)]; wrong++; }
-          else { status = 'skipped'; skipped++; }
-          const secs = 25 + Math.floor(r() * 110); mins += secs / 60;
-          questions.push({ n: questions.length + 1, subject: sub, chapter: CHAPTERS[sub][(q + ti) % 8], status, marked, key, secs });
-        }
-        return { subject: sub, total: QPS, correct, wrong, skipped, marks: correct * 4 - wrong, max: QPS * 4, mins: Math.round(mins) };
-      });
+      // The same draws give the totals now and the question-by-question list later, so the long
+      // list is only built when a screen actually opens it (the leaderboard never does).
+      const draw = (collect: boolean) => {
+        const r = rng(`res-${st.id}-${ti}`);
+        const questions: QResult[] = [];
+        const subjects: SubjectResult[] = subjectsForGroup(sec, group).map((sub) => {
+          let correct = 0, wrong = 0, skipped = 0, mins = 0;
+          const subAbility = Math.min(0.97, Math.max(0.12, st.ability * trend + (hash(st.id + sub) % 21 - 10) / 100));
+          for (let q = 0; q < QPS; q++) {
+            const diff = r() * 0.6; const x = r();
+            const pc = subAbility * (1 - diff * 0.35);
+            const key = 'ABCD'[Math.floor(r() * 4)];
+            let status: QResult['status']; let marked = '-';
+            if (x < pc) { status = 'correct'; marked = key; correct++; }
+            else if (x < pc + (1 - pc) * 0.62) { status = 'wrong'; marked = 'ABCD'.replace(key, '')[Math.floor(r() * 3)]; wrong++; }
+            else { status = 'skipped'; skipped++; }
+            const secs = 25 + Math.floor(r() * 110); mins += secs / 60;
+            if (collect) questions.push({ n: questions.length + 1, subject: sub, chapter: CHAPTERS[sub][(q + ti) % 8], status, marked, key, secs });
+          }
+          return { subject: sub, total: QPS, correct, wrong, skipped, marks: correct * 4 - wrong, max: QPS * 4, mins: Math.round(mins) };
+        });
+        return { subjects, questions };
+      };
+      const { subjects } = draw(false);
       const marks = subjects.reduce((a, s) => a + s.marks, 0); const max = QPS * 4 * subjects.length;
       const correct = subjects.reduce((a, s) => a + s.correct, 0); const wrong = subjects.reduce((a, s) => a + s.wrong, 0);
-      return {
+      const row = {
         id: `${st.id}-t${ti + 1}`, name, kind, group, date, marks, max, percent: Math.max(0, Math.round((marks / max) * 100)), rank: 0, classSize: studs.length, percentile: 0,
-        correct, wrong, skipped: QPS * subjects.length - correct - wrong, accuracy: pct(correct, correct + wrong), mins: subjects.reduce((a, s) => a + s.mins, 0), subjects, questions,
-      };
+        correct, wrong, skipped: QPS * subjects.length - correct - wrong, accuracy: pct(correct, correct + wrong), mins: subjects.reduce((a, s) => a + s.mins, 0), subjects,
+      } as TestResult;
+      let qs: QResult[] | null = null;
+      Object.defineProperty(row, 'questions', { enumerable: true, get: () => (qs ??= draw(true).questions) });
+      return row;
     });
     map.set(st.id, rows);
   });

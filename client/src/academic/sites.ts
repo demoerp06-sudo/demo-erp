@@ -67,3 +67,8 @@ export const setActiveSiteId = (id: string) => { try { localStorage.setItem(ACTI
 
 // The first site keeps the original storage key so classrooms saved before branches existed still load.
 export const siteStorageKey = (base: string, siteId = activeSiteId()) => (siteId === 'dvg-1' ? base : `${base}:${siteId}`);
+
+export const siteLabel = (id: string): string => {
+  const x = loadSites().find((s) => s.id === id);
+  return x ? `${CAMPUSES.find((c) => c.id === x.campus)?.name ?? ''} · ${x.name}`.replace(/^ · /, '') : id;
+};

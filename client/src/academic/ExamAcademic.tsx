@@ -3,7 +3,8 @@ import { Check, Download, Wand2 } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { useAuth } from '../context/AuthContext';
 import { Staff, SubjectName, TEACHING_SUBJECTS, allSections, getStudents, pct, sectionById, staffById, staffOf } from './sampleData';
-import { floorName, loadClassrooms, totalCapacity } from './classrooms';
+import { floorName, loadClassroomsFor, totalCapacity } from './classrooms';
+import { loadSites, siteLabel, activeSiteId } from './sites';
 import { ExamPlan, Syllabus, clearPlan, fixPlan, freeFaculty, fmtTime, loadPlan, planStart, savePlan, sectionsFor, todayIso } from './examPlan';
 import { Room3D } from './Room3D';
 import type { FloorRoom } from '../components/ExamFloor3D';
@@ -13,6 +14,15 @@ import { PATTERNS, RoomPlan, Seat, autoRooms, buildSeating, groupName, seatsFor 
 import { dutyPdf, studentListPdf } from './examPdf';
 import { gotoDetail, usePS } from './persist';
 import { Avatar, Card, PageHead, Pill, StatCard, TabBar } from './ui';
+
+// Which campus the exam is conducted at (each campus has its own classrooms from Blueprint).
+const CampusPick: React.FC<{ value: string; onChange: (id: string) => void; label?: string }> = ({ value, onChange, label = 'Exam conducting campus' }) => (
+  <label className="text-xs text-slate-500">{label}
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]">
+      {loadSites().map((x) => <option key={x.id} value={x.id}>{siteLabel(x.id)}</option>)}
+    </select>
+  </label>
+);
 
 const field = 'mt-1 w-full px-3 py-2.5 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#c7222a]';
 const T = 'exam-management';
@@ -63,18 +73,20 @@ const StaffLink: React.FC<{ s: Pick<Staff, 'id' | 'name'>; size?: number }> = ({
 );
 
 const spreadDemand = (rooms: number): Record<string, number> => { const d: Record<string, number> = {}; for (let i = 0; i < rooms; i++) { const k = TEACHING_SUBJECTS[i % TEACHING_SUBJECTS.length]; d[k] = (d[k] || 0) + 1; } return d; };
-const newPlan = (): ExamPlan => ({ name: 'Grand Test 4', date: todayIso(), start: '09:00', durationMin: 180, syllabus: '2nd', sectionIds: [], roomIds: [], demand: {} });
+const newPlan = (): ExamPlan => ({ campus: activeSiteId(), name: 'Grand Test 4', date: todayIso(), start: '09:00', durationMin: 180, syllabus: '2nd', sectionIds: [], roomIds: [], demand: {} });
 
 // ---------- set up: 5 steps ----------
 const STEPS = ['Exam', 'Classes', 'Rooms', 'Seating', 'Faculty'];
 const SYL: [Syllabus, string, string][] = [['1st', '1st PU syllabus', 'LT students write the 1st PU paper'], ['2nd', '2nd PU syllabus', 'LT students write the 2nd PU paper']];
 
 const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = ({ onSaved, onOpenBlueprint }) => {
-  const rooms = useMemo(() => loadClassrooms(), []);
   const saved = loadPlan();
   const [step, setStep] = usePS(T, 'step', 0);
   const [rawPlan, setPlan] = usePS<ExamPlan>(T, 'plan', saved || newPlan());
   const plan = fixPlan(rawPlan);
+  const campus = plan.campus || activeSiteId();
+  const rooms = useMemo(() => loadClassroomsFor(campus), [campus]);
+  const pickCampus = (id: string) => set({ campus: id, roomIds: [], demand: {} });
   const [seatRoom, setSeatRoom] = usePS<string>(T, 'seatroom', '');
   const set = (p: Partial<ExamPlan>) => setPlan((x) => ({ ...x, ...p }));
   const allowed = useMemo(() => sectionsFor(), []);
@@ -127,6 +139,7 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
         <Card title="What is the exam?">
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <label className="text-xs text-slate-500 lg:col-span-2">Exam name<input value={plan.name} onChange={(e) => set({ name: e.target.value })} className={field} /></label>
+            <div className="lg:col-span-2"><CampusPick value={campus} onChange={pickCampus} /></div>
             <label className="text-xs text-slate-500">Date<input type="date" value={plan.date} onChange={(e) => set({ date: e.target.value })} className={field} /></label>
             <label className="text-xs text-slate-500">Starts at<input type="time" value={plan.start} onChange={(e) => set({ start: e.target.value })} className={field} /></label>
             <label className="text-xs text-slate-500">How long (minutes)<select value={plan.durationMin} onChange={(e) => set({ durationMin: +e.target.value })} className={field}>{[60, 90, 120, 180, 200, 240].map((m) => <option key={m} value={m}>{m} minutes</option>)}</select></label>
@@ -160,6 +173,7 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
 
       {step === 2 && (
         <Card title="Which rooms?" right={<button onClick={autoPick} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#a3161b] hover:underline"><Wand2 className="w-3.5 h-3.5" />Pick rooms for me</button>}>
+          <div className="max-w-sm mb-3"><CampusPick label="Conduct the exam in which campus?" value={campus} onChange={pickCampus} /></div>
           <p className="text-xs text-slate-500 mb-3">{seating.two ? '1st PU and 2nd PU papers share every bench on alternate seats.' : 'Same paper for all: 2 students per bench, middle seat empty.'} Tap rooms to add or remove them. Students who do not fit move to the next room.</p>
           {[...Array(Math.max(1, ...rooms.map((r) => r.floor + 1))).keys()].map((f) => (
             <div key={f} className="mb-3 last:mb-0">
@@ -211,7 +225,9 @@ const Setup: React.FC<{ onSaved: () => void; onOpenBlueprint?: () => void }> = (
 
 // ---------- halls tab ----------
 const Halls: React.FC<{ onOpenBlueprint?: () => void }> = ({ onOpenBlueprint }) => {
-  const rooms = useMemo(() => loadClassrooms(), []); const plan = loadPlan();
+  const plan = loadPlan();
+  const [hallCampus, setHallCampus] = usePS<string>(T, 'hall-campus', plan?.campus || activeSiteId());
+  const rooms = useMemo(() => loadClassroomsFor(hallCampus), [hallCampus]);
   const [openId, setOpenId] = usePS<string>(T, 'hall-room', '');
   const secs = plan ? allSections().filter((s) => plan.sectionIds.includes(s.id)) : allSections();
   const strength = secs.reduce((a, s) => a + s.count, 0); const cap = totalCapacity(rooms);
@@ -252,6 +268,7 @@ const Halls: React.FC<{ onOpenBlueprint?: () => void }> = ({ onOpenBlueprint }) 
   }
   return (
     <div className="space-y-5">
+      <div className="max-w-sm"><CampusPick label="Campus" value={hallCampus} onChange={(id) => { setHallCampus(id); setOpenId(''); }} /></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard label="Classrooms" value={rooms.length} tone="slate" /><StatCard label="Seats in college" value={cap} tone="green" />
         <StatCard label={plan ? 'Students in this exam' : 'Total students'} value={strength} /><StatCard label="Rooms for this exam" value={plan?.roomIds.length || 0} tone="gold" />
@@ -266,7 +283,7 @@ const Halls: React.FC<{ onOpenBlueprint?: () => void }> = ({ onOpenBlueprint }) 
 // ---------- live exam ----------
 const clock = (s: number) => `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 const samplePlan = (): ExamPlan => {
-  const rooms = loadClassrooms(); const secs = sectionsFor().filter((s) => s.std !== '11' && s.stream === 'PCMB'); const d = new Date(); d.setMinutes(d.getMinutes() - 74);
+  const rooms = loadClassroomsFor(activeSiteId()); const secs = sectionsFor().filter((s) => s.std !== '11' && s.stream === 'PCMB'); const d = new Date(); d.setMinutes(d.getMinutes() - 74);
   return { name: 'Grand Test 4', date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, start: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, durationMin: 200, syllabus: '2nd', sectionIds: secs.map((s) => s.id), roomIds: autoRooms(rooms, secs, studentsOf), demand: {} };
 };
 type Mark = 'present' | 'absent' | 'leave';
@@ -282,7 +299,7 @@ const invigilators = (plan: ExamPlan, saved: boolean): { map: Map<string, Staff>
 
 const Live: React.FC<{ onSetup: () => void; canSetup: boolean }> = ({ onSetup, canSetup }) => {
   const saved = useMemo(() => loadPlan(), []); const plan = useMemo(() => saved || samplePlan(), [saved]);
-  const rooms = useMemo(() => loadClassrooms(), []);
+  const rooms = useMemo(() => loadClassroomsFor(plan.campus || activeSiteId()), [plan.campus]);
   const [now, setNow] = useState(new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const secs = useMemo(() => allSections().filter((s) => plan.sectionIds.includes(s.id)), [plan]);
@@ -398,7 +415,7 @@ const Notifications: React.FC<{ role: string; me?: string }> = ({ role, me }) =>
   const markAll = () => { markNotesRead(unread.map((n) => n.id)); setNotes(loadNotes()); };
   const pdf = async (staffId: string, roomId: string) => {
     const plan = loadPlan(); const st = staffById(staffId); if (!plan || !st) return;
-    const rooms = loadClassrooms(); const secs = allSections().filter((s) => plan.sectionIds.includes(s.id));
+    const rooms = loadClassroomsFor(plan.campus || activeSiteId()); const secs = allSections().filter((s) => plan.sectionIds.includes(s.id));
     const rp = buildSeating(rooms.filter((r) => plan.roomIds.includes(r.id)), secs, studentsOf, plan.syllabus, plan.pattern).plans.find((p) => p.room.id === roomId); if (!rp) return;
     await dutyPdf(plan, rp, floorName(rp.room.floor), st, (id) => sectionById(id)?.title || id);
   };
