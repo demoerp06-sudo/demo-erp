@@ -169,3 +169,10 @@
     border-color: #cbd5e1 !important;
   }
 }
+
+/* Printing just the report card from the student profile. */
+@media print {
+  body.print-report * { visibility: hidden !important; }
+  body.print-report .report-sheet, body.print-report .report-sheet * { visibility: visible !important; }
+  body.print-report .report-sheet { position: absolute; left: 0; top: 0; width: 100%; max-width: none !important; border: 0 !important; padding: 0 !important; }
+}

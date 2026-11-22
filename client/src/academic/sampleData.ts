@@ -343,8 +343,8 @@ export const sectionTestSummary = (sectionId: string) => {
   });
 };
 export interface ChapterRow { chapter: string; correct: number; wrong: number; skipped: number; total: number; accuracy: number; percent: number; tests: number; avgSecs: number; secs: number }
-const chapterOf = (st: Student, subject: SubjectName): ChapterRow[] => {
-  const tests = studentTests(st);
+const chapterOf = (st: Student, subject: SubjectName, group?: string): ChapterRow[] => {
+  const tests = studentTests(st).filter((t) => !group || group === 'All tests' || t.group === group);
   return CHAPTERS[subject].map((ch) => {
     let c = 0, w = 0, s = 0, secs = 0; const seen = new Set<string>();
     tests.forEach((t) => t.questions.filter((q) => q.subject === subject && q.chapter === ch).forEach((q) => { seen.add(t.id); if (q.status === 'correct') c++; else if (q.status === 'wrong') w++; else s++; secs += q.secs; }));
@@ -352,7 +352,7 @@ const chapterOf = (st: Student, subject: SubjectName): ChapterRow[] => {
     return { chapter: ch, correct: c, wrong: w, skipped: s, total: n, accuracy: pct(c, c + w), percent: n ? Math.max(0, Math.round(((c * 4 - w) / (n * 4)) * 10000) / 100) : 0, tests: seen.size, avgSecs: n ? Math.round(secs / n) : 0, secs };
   });
 };
-export const chapterReport = chapterOf;
+export const chapterReport = (st: Student, subject: SubjectName, group?: string) => chapterOf(st, subject, group);
 export const chapterRanks = (st: Student, subject: SubjectName): Record<string, number> => {
   const out: Record<string, number> = {};
   const all = getStudents(st.sectionId).filter((x) => x.active).map((x) => ({ id: x.id, rows: chapterOf(x, subject) }));
@@ -363,8 +363,8 @@ export const chapterRanks = (st: Student, subject: SubjectName): Record<string, 
   return out;
 };
 export interface ChapterTest { test: TestResult; questions: QResult[]; correct: number; wrong: number; skipped: number; marks: number; max: number; secs: number }
-export const chapterTests = (st: Student, subject: SubjectName, chapter: string): ChapterTest[] =>
-  studentTests(st).map((test) => {
+export const chapterTests = (st: Student, subject: SubjectName, chapter: string, group?: string): ChapterTest[] =>
+  studentTests(st).filter((t) => !group || group === 'All tests' || t.group === group).map((test) => {
     const questions = test.questions.filter((q) => q.subject === subject && q.chapter === chapter);
     const correct = questions.filter((q) => q.status === 'correct').length; const wrong = questions.filter((q) => q.status === 'wrong').length;
     return { test, questions, correct, wrong, skipped: questions.length - correct - wrong, marks: correct * 4 - wrong, max: questions.length * 4, secs: questions.reduce((a, q) => a + q.secs, 0) };

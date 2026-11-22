@@ -21,6 +21,14 @@ import {
 
 export const examManagementRouter = Router();
 
+// Each room can record which campus it sits on (the exam-conducting campus).
+// Added lazily so existing databases pick the column up without a manual migration.
+let campusColumnReady: Promise<unknown> | null = null;
+examManagementRouter.use(async (_req, _res, next) => {
+  try { campusColumnReady ??= execute(`ALTER TABLE rooms ADD COLUMN IF NOT EXISTS campus VARCHAR(80)`); await campusColumnReady; } catch (e) { campusColumnReady = null; console.error('rooms.campus migration failed:', (e as Error).message); }
+  next();
+});
+
 // Exam Department, plus Admin/Principal who retain access to everything.
 const EXAM_ROLES = ['ADMIN', 'PRINCIPAL', 'EXAM_DEPARTMENT'] as const;
 
@@ -33,7 +41,7 @@ examManagementRouter.get('/rooms', authenticate, requireRoles(...EXAM_ROLES), as
   try {
     const branchId = (req.query.branch_id as string) || req.user!.branch_id;
     const rooms = await query(
-      `SELECT r.id as room_id, r.room_number, r.floor, r.building,
+      `SELECT r.id as room_id, r.room_number, r.floor, r.building, r.campus,
               COALESCE(c.benches, 15) as benches,
               COALESCE(c.seats_per_bench, 3) as seats_per_bench,
               COALESCE(c.is_available_for_exams, 1) as is_available_for_exams,
@@ -142,7 +150,7 @@ examManagementRouter.get('/rooms', authenticate, requireRoles(...EXAM_ROLES), as
 // 3D building view for that floor immediately, same as any other room.
 examManagementRouter.post('/rooms', authenticate, requireRoles(...EXAM_ROLES), async (req: AuthRequest, res: Response) => {
   try {
-    const { branch_id, room_number, floor, building, benches, seats_per_bench, is_available_for_exams } = req.body;
+    const { branch_id, room_number, floor, building, campus, benches, seats_per_bench, is_available_for_exams } = req.body;
     if (!room_number || `${room_number}`.trim() === '') {
       return res.status(400).json({ error: 'room_number is required.' });
     }
@@ -165,8 +173,8 @@ examManagementRouter.post('/rooms', authenticate, requireRoles(...EXAM_ROLES), a
 
     await transaction(async (client) => {
       await client.query(
-        `INSERT INTO rooms (id, branch_id, room_number, floor, building, capacity) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [roomId, branchId, `${room_number}`.trim(), Number(floor), building && `${building}`.trim() ? `${building}`.trim() : 'Main Academic Block', benchesN * seatsPerBenchN]
+        `INSERT INTO rooms (id, branch_id, room_number, floor, building, capacity, campus) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [roomId, branchId, `${room_number}`.trim(), Number(floor), building && `${building}`.trim() ? `${building}`.trim() : 'Main Academic Block', benchesN * seatsPerBenchN, campus && `${campus}`.trim() ? `${campus}`.trim().slice(0, 80) : null]
       );
       await client.query(
         `INSERT INTO exam_room_configs (room_id, benches, seats_per_bench, is_available_for_exams)
@@ -222,6 +230,11 @@ examManagementRouter.put('/rooms/:roomId/config', authenticate, requireRoles(...
       if (assignedClassId && sec.class_id !== assignedClassId) {
         return res.status(400).json({ error: 'Selected section does not belong to the selected class.' });
       }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(req.body, 'campus')) {
+      const c = `${req.body.campus ?? ''}`.trim().slice(0, 80);
+      await execute(`UPDATE rooms SET campus = $1 WHERE id = $2`, [c || null, roomId]);
     }
 
     await execute(
@@ -548,7 +561,7 @@ examManagementRouter.delete('/exams/:id', authenticate, requireRoles(...EXAM_ROL
 
 async function loadBranchRooms(branchId: string): Promise<RoomInfo[]> {
   const rows = await query(
-    `SELECT r.id as room_id, r.room_number, r.floor,
+    `SELECT r.id as room_id, r.room_number, r.floor, r.campus,
             COALESCE(c.benches, 15) as benches,
             COALESCE(c.seats_per_bench, 3) as seats_per_bench,
             COALESCE(c.is_available_for_exams, 1) as is_available_for_exams
@@ -563,7 +576,8 @@ async function loadBranchRooms(branchId: string): Promise<RoomInfo[]> {
     floor: Number(r.floor),
     benches: Number(r.benches),
     seatsPerBench: Number(r.seats_per_bench),
-    isAvailableForExams: !!Number(r.is_available_for_exams)
+    isAvailableForExams: !!Number(r.is_available_for_exams),
+    campus: r.campus || undefined
   }));
 }
 
@@ -701,8 +715,10 @@ examManagementRouter.post('/sessions/:sessionId/allocate-rooms-auto', authentica
     if (!session) return res.status(404).json({ error: 'Exam session not found.' });
 
     const batches = await loadSessionBatches(session.exam_id);
-    const allRooms = await loadBranchRooms(session.branch_id);
+    const wantCampus = `${req.body?.campus ?? ''}`.trim();
+    const allRooms = (await loadBranchRooms(session.branch_id)).filter((r) => !wantCampus || r.campus === wantCampus);
     const priorityMap = await priorityRoomMap(session.branch_id, batches);
+    if (wantCampus) { const ok = new Set(allRooms.map((r) => r.roomId)); for (const [k, v] of [...priorityMap]) if (!ok.has(v)) priorityMap.delete(k); }
     const conflictingRoomIds = await loadConflictingRoomIds(session.branch_id, session.exam_date, session.start_time, session.end_time, sessionId);
 
     const result = selectRoomsAutomatic(batches, priorityMap, allRooms, conflictingRoomIds);

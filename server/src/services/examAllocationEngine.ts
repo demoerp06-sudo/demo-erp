@@ -15,6 +15,7 @@ export interface RoomInfo {
   benches: number;
   seatsPerBench: number;
   isAvailableForExams: boolean;
+  campus?: string;
 }
 
 export interface BatchInfo {

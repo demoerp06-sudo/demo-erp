@@ -11,6 +11,24 @@ import { StudentSeatDetailPanel, SeatDetailData } from '../components/StudentSea
 import { ExamReports } from './ExamReports';
 import { QuestionPaperSuite } from '../components/question-paper/QuestionPaperSuite';
 import { Sparkles, Layers } from 'lucide-react';
+import { CAMPUSES, loadSites } from '../academic/sites';
+
+// Campus names a room can be placed on (the buildings/campuses set up under Blueprint for the branch).
+const campusNamesFor = (city?: string, extra: (string | undefined | null)[] = []) => {
+  const camp = CAMPUSES.find((c) => city && city.toLowerCase().includes(c.name.toLowerCase()));
+  const names = loadSites().filter((x) => !camp || x.campus === camp.id).map((x) => x.name);
+  return [...new Set([...names, ...extra.filter((x): x is string => !!x)])];
+};
+
+const CampusSelect: React.FC<{ value: string; onChange: (v: string) => void; options: string[]; allLabel?: string; label?: string; className?: string }> = ({ value, onChange, options, allLabel = 'Not set', label, className = '' }) => (
+  <label className={`flex flex-col gap-1 text-[11px] font-semibold text-slate-500 ${className}`}>
+    {label}
+    <select value={value} onChange={(e) => onChange(e.target.value)} className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900">
+      <option value="">{allLabel}</option>
+      {options.map((o) => <option key={o} value={o}>{o}</option>)}
+    </select>
+  </label>
+);
 
 // ---------------------------------------------------------------------------
 // Types
@@ -19,7 +37,7 @@ import { Sparkles, Layers } from 'lucide-react';
 interface ClassOption { id: string; name: string; sections: { id: string; name: string; studentCount: number }[]; }
 interface SubjectOption { id: string; name: string; }
 interface RoomRow {
-  room_id: string; room_number: string; floor: number; building?: string;
+  room_id: string; room_number: string; floor: number; building?: string; campus?: string | null;
   benches: number; seats_per_bench: number; is_available_for_exams: boolean; total_capacity: number;
   home_class_id?: string | null; home_section_id?: string | null; home_class_label?: string | null;
   assigned_class_id?: string | null; assigned_section_id?: string | null; is_assigned?: boolean; is_auto_detected?: boolean;
@@ -321,7 +339,7 @@ const ExamListView: React.FC<{
 // Room configuration view
 // ---------------------------------------------------------------------------
 
-const NEW_ROOM_DEFAULTS = { room_number: '', floor: 0, building: 'Main Academic Block', benches: 15, seats_per_bench: 3, is_available_for_exams: true };
+const NEW_ROOM_DEFAULTS = { room_number: '', floor: 0, building: 'Main Academic Block', campus: '', benches: 15, seats_per_bench: 3, is_available_for_exams: true };
 
 const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'error', m: string) => void }> = ({ onBack, flash }) => {
   const { currentBranch } = useAuth();
@@ -333,6 +351,8 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
   const [isCreating, setIsCreating] = useState(false);
   const [justAddedRoomId, setJustAddedRoomId] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
+  const [campusFilter, setCampusFilter] = useState('');
+  const roomCampusOptions = campusNamesFor(currentBranch?.city, rooms.map((r) => r.campus));
 
   const load = async () => {
     setIsLoading(true);
@@ -365,7 +385,8 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
           seats_per_bench: room.seats_per_bench,
           is_available_for_exams: room.is_available_for_exams,
           assigned_class_id: room.assigned_class_id || '',
-          assigned_section_id: room.assigned_section_id || ''
+          assigned_section_id: room.assigned_section_id || '',
+          campus: room.campus || ''
         })
       });
       flash('success', `Room ${room.room_number} configuration saved.`);
@@ -400,7 +421,7 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
   };
 
   const roomsByFloor: Record<number, FloorRoom[]> = {};
-  rooms.forEach((r) => {
+  rooms.filter((r) => !campusFilter || r.campus === campusFilter).forEach((r) => {
     (roomsByFloor[r.floor] = roomsByFloor[r.floor] || []).push({
       roomId: r.room_id,
       roomNumber: r.room_number,
@@ -449,6 +470,7 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
               <input value={newRoom.building} onChange={(e) => setNewRoom((p) => ({ ...p, building: e.target.value }))}
                 className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-slate-900" />
             </label>
+            <CampusSelect label="Exam conducting campus" value={newRoom.campus} onChange={(v) => setNewRoom((p) => ({ ...p, campus: v }))} options={roomCampusOptions} className="col-span-2" />
             <label className="flex flex-col gap-1 text-[11px] font-semibold text-slate-500">
               Benches
               <input type="number" min={1} value={newRoom.benches} onChange={(e) => setNewRoom((p) => ({ ...p, benches: Number(e.target.value) || 1 }))}
@@ -485,6 +507,8 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
         </div>
       )}
 
+      {roomCampusOptions.length > 0 && <CampusSelect label="Show rooms of campus" value={campusFilter} onChange={setCampusFilter} options={roomCampusOptions} allLabel="All campuses" className="max-w-xs" />}
+
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -492,6 +516,7 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <th className="py-3 px-4">Room</th>
                 <th className="py-3 px-4">Floor</th>
+                <th className="py-3 px-4">Exam campus</th>
                 <th className="py-3 px-4">Class / Section</th>
                 <th className="py-3 px-4">Benches</th>
                 <th className="py-3 px-4">Seats / Bench</th>
@@ -502,13 +527,19 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
             </thead>
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
-                <tr><td colSpan={8} className="py-8 text-center text-slate-500">Loading rooms...</td></tr>
-              ) : rooms.map((r) => {
+                <tr><td colSpan={9} className="py-8 text-center text-slate-500">Loading rooms...</td></tr>
+              ) : rooms.filter((r) => !campusFilter || r.campus === campusFilter).map((r) => {
                 const selectedClass = classes.find((c) => c.id === r.assigned_class_id);
                 return (
                 <tr key={r.room_id}>
                   <td className="py-2 px-4 font-bold text-slate-900">Room {r.room_number}</td>
                   <td className="py-2 px-4">{r.floor}</td>
+                  <td className="py-2 px-4">
+                    <select value={r.campus || ''} onChange={(e) => updateRoom(r.room_id, { campus: e.target.value || null })} className="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-[11px] text-slate-800 max-w-[130px]">
+                      <option value="">Not set</option>
+                      {roomCampusOptions.map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </td>
                   <td className="py-2 px-4">
                     <div className="flex items-center gap-1">
                       <select
@@ -566,7 +597,8 @@ const RoomsConfigView: React.FC<{ onBack: () => void; flash: (t: 'success' | 'er
 // ---------------------------------------------------------------------------
 
 const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) => void; flash: (t: 'success' | 'error', m: string) => void }> = ({ onCancel, onCreated, flash }) => {
-  const { currentBranch } = useAuth();
+  const { currentBranch, branches } = useAuth();
+  const [branchId, setBranchId] = useState(currentBranch?.id || '');
   const [academicYears, setAcademicYears] = useState<{ id: string; name: string }[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
@@ -588,7 +620,7 @@ const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) =
       try {
         const [ayRes, clsRes] = await Promise.all([
           apiFetch<{ academicYears: any[] }>('/exam-management/academic-years'),
-          apiFetch<{ classes: ClassOption[] }>(`/classes?branch_id=${currentBranch?.id || ''}`)
+          apiFetch<{ classes: ClassOption[] }>(`/classes?branch_id=${branchId}`)
         ]);
         setAcademicYears(ayRes.academicYears || []);
         if (ayRes.academicYears?.length) setAcademicYearId(ayRes.academicYears[0].id);
@@ -597,18 +629,18 @@ const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) =
         flash('error', err.message);
       }
     })();
-  }, [currentBranch]);
+  }, [branchId]);
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch<{ subjects: SubjectOption[] }>(`/exam-management/subjects?branch_id=${currentBranch?.id || ''}`);
+        const res = await apiFetch<{ subjects: SubjectOption[] }>(`/exam-management/subjects?branch_id=${branchId}`);
         setSubjects(res.subjects || []);
       } catch (err: any) {
         flash('error', err.message);
       }
     })();
-  }, [currentBranch]);
+  }, [branchId]);
 
   const toggleSection = (classId: string, className: string, sectionId: string, sectionName: string) => {
     const key = `${classId}:${sectionId}`;
@@ -634,7 +666,7 @@ const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) =
       const res = await apiFetch<{ id: string }>('/exam-management/exams', {
         method: 'POST',
         body: JSON.stringify({
-          branch_id: currentBranch?.id,
+          branch_id: branchId,
           academic_year_id: academicYearId,
           name,
           pu_level: puLevel,
@@ -663,6 +695,12 @@ const CreateExamView: React.FC<{ onCancel: () => void; onCreated: (id: string) =
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="text-xs font-semibold text-slate-500">Branch</label>
+            <select value={branchId} onChange={(e) => { setBranchId(e.target.value); setSelectedSections([]); setSessions((prev) => prev.map((x) => ({ ...x, subject_id: '' }))); }} className="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm outline-none">
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}{b.city ? ` · ${b.city}` : ''}</option>)}
+            </select>
+          </div>
           <div>
             <label className="text-xs font-semibold text-slate-500">Exam Name</label>
             <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. 2 PU Mid-Term Examination" className="w-full mt-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm outline-none" />
@@ -1090,6 +1128,8 @@ const ExamSeatingHistoryView: React.FC<{ examId: string }> = ({ examId }) => {
 
 const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => void; flash: (t: 'success' | 'error', m: string) => void }> = ({ sessionId, onChanged, flash }) => {
   const [roomOptions, setRoomOptions] = useState<{ priorityRooms: any[]; otherRooms: any[]; requiredSeats: number } | null>(null);
+  const [examCampus, setExamCampus] = useState('');
+  const { currentBranch } = useAuth();
   const [selectedRoomIds, setSelectedRoomIds] = useState<Set<string>>(new Set());
   const [seating, setSeating] = useState<any[]>([]);
   const [summary, setSummary] = useState<{ totalStudents: number; allocated: number; unallocated: number; roomsUsed: number; seatsUsed: number; conflicts: string[] } | null>(null);
@@ -1138,7 +1178,7 @@ const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => voi
 
   const autoAllocateRooms = async () => {
     try {
-      const res = await apiFetch<any>(`/exam-management/sessions/${sessionId}/allocate-rooms-auto`, { method: 'POST' });
+      const res = await apiFetch<any>(`/exam-management/sessions/${sessionId}/allocate-rooms-auto`, { method: 'POST', body: JSON.stringify({ campus: examCampus }) });
       flash('success', `Rooms auto-allocated: ${res.plan.length} room(s), ${res.unusedSeats} unused seat(s).`);
       loadAll();
       onChanged();
@@ -1229,7 +1269,8 @@ const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => voi
 
   if (!roomOptions) return <div className="p-6 text-center text-slate-500 text-xs">Loading session...</div>;
 
-  const allRoomOpts = [...roomOptions.priorityRooms, ...roomOptions.otherRooms];
+  const allRoomOpts = [...roomOptions.priorityRooms, ...roomOptions.otherRooms].filter((r) => !examCampus || r.campus === examCampus);
+  const sessionCampusOptions = campusNamesFor(currentBranch?.city, [...roomOptions.priorityRooms, ...roomOptions.otherRooms].map((r) => r.campus));
   const floorRooms: FloorRoom[] = allRoomOpts.map((r) => {
     const seatedCount = seating.filter((s) => s.room_id === r.roomId).length;
     const isSelected = selectedRoomIds.has(r.roomId);
@@ -1274,6 +1315,8 @@ const SessionAllocationPanel: React.FC<{ sessionId: string; onChanged: () => voi
           });
         }}
       />
+
+      <CampusSelect label="Exam conducting campus" value={examCampus} onChange={(v) => { setExamCampus(v); setSelectedRoomIds(new Set()); setPickedRoomId(null); }} options={sessionCampusOptions} allLabel="All campuses" className="max-w-xs" />
 
       <div className="flex flex-wrap items-center gap-2">
         <button onClick={autoAllocateRooms} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-600 hover:bg-violet-700 text-white">

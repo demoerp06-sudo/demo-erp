@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
+import { ProgressReportCard } from './ProgressReportCard';
+import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil, Phone, XCircle } from 'lucide-react';
 import {
   Student, SubjectName, TestResult, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
 } from './sampleData';
@@ -57,6 +58,33 @@ export const StudentGrid: React.FC<{ sectionId: string; onOpen: (id: string) => 
   );
 };
 
+const BackButton: React.FC<{ onClick: () => void }> = ({ onClick }) => (
+  <button data-back onClick={onClick} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#a3161b] hover:bg-[#8f1218] text-white text-sm font-bold shadow-md shadow-[#a3161b]/25 ring-2 ring-[#a3161b]/20 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#a3161b]">
+    <ArrowLeft className="w-4 h-4" /> Back
+  </button>
+);
+
+const groupLabel = (g: string, sec: { batch?: string } & Parameters<typeof examFamily>[0]) => g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}${g === examFamily(sec) ? ' (your batch)' : ''}`;
+const useGroups = (student: Student) => {
+  const allTests = studentTests(student);
+  return useMemo(() => {
+    const own = examFamily(sectionById(student.sectionId)!);
+    const rank = (g: string) => (/syllabus/.test(g) ? 0 : g === own ? 1 : 2);
+    return [...new Set(allTests.map((t) => t.group))].sort((a, b) => rank(a) - rank(b));
+  }, [allTests, student.sectionId]);
+};
+const GroupChips: React.FC<{ student: Student; group: string; setGroup: (g: string) => void }> = ({ student, group, setGroup }) => {
+  const groups = useGroups(student);
+  const sec = sectionById(student.sectionId)!;
+  if (groups.length < 2) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-[11px] font-bold text-slate-500 mr-1">Tests</span>
+      {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{groupLabel(g, sec)}</Chip>)}
+    </div>
+  );
+};
+
 // ---------- profile ----------
 type AView = { kind: 'overview' } | { kind: 'subject'; subject: SubjectName } | { kind: 'test'; testId: string } | { kind: 'chapter'; subject: SubjectName; chapter: string };
 
@@ -65,6 +93,7 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
   const [tab, setTab] = useState('Test Analysis');
   const [view, setView] = useState<AView>({ kind: 'overview' });
   const [hist, setHist] = useState<AView[]>([]);
+  const [group, setGroup] = useState('All tests');
   const go = (n: AView) => { setHist((h) => [...h, view]); setView(n); };
   const back = () => { const h = [...hist]; const p = h.pop() || { kind: 'overview' as const }; setHist(h); setView(p); };
   const warden = student.warden;
@@ -94,14 +123,15 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
         </div>
       </div>
 
-      <TabBar items={['Test Analysis', 'Documents', 'Personal Details']} value={tab} onChange={(t) => { setTab(t); setView({ kind: 'overview' }); setHist([]); }} />
+      <TabBar items={['Test Analysis', 'Report Card', 'Documents', 'Personal Details']} value={tab} onChange={(t) => { setTab(t); setView({ kind: 'overview' }); setHist([]); }} />
 
       {tab === 'Test Analysis' && (
-        view.kind === 'overview' ? <Overview student={student} onSubject={(s) => go({ kind: 'subject', subject: s })} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(s, c) => go({ kind: 'chapter', subject: s, chapter: c })} />
-        : view.kind === 'subject' ? <SubjectAnalysis student={student} subject={view.subject} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(c) => go({ kind: 'chapter', subject: view.subject, chapter: c })} />
-        : view.kind === 'chapter' ? <ChapterAnalysis student={student} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} />
+        view.kind === 'overview' ? <Overview student={student} group={group} setGroup={setGroup} onSubject={(s) => go({ kind: 'subject', subject: s })} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(s, c) => go({ kind: 'chapter', subject: s, chapter: c })} />
+        : view.kind === 'subject' ? <SubjectAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} onChapter={(c) => go({ kind: 'chapter', subject: view.subject, chapter: c })} />
+        : view.kind === 'chapter' ? <ChapterAnalysis student={student} group={group} setGroup={setGroup} subject={view.subject} chapter={view.chapter} onBack={back} onTest={(t) => go({ kind: 'test', testId: t })} />
         : <TestAnalysis student={student} testId={view.testId} onBack={back} />
       )}
+      {tab === 'Report Card' && <ProgressReportCard student={student} />}
       {tab === 'Documents' && <Documents student={student} />}
       {tab === 'Personal Details' && (
         <EditableCard id={student.id} title="Personal details" fields={([['name', 'Full name', student.name], ['gender', 'Gender', student.gender], ['dob', 'Date of birth', student.dob], ['blood', 'Blood group', student.blood], ['father', "Father's name", student.fatherName], ['occ', 'Father occupation', student.fatherOccupation], ['phone', 'Parent mobile', student.phone], ['sslc', 'SSLC board', student.sslc], ['ct', 'Class teacher', staffById(sec.classTeacherId)?.name || '-'], ['batch', 'Batch', sec.batch]] as [string, string, string][]).map(([key, label, value]) => ({ key, label, value, locked: key === 'ct' || key === 'batch' }))} />
@@ -131,15 +161,10 @@ const Documents: React.FC<{ student: Student }> = ({ student }) => (
 );
 
 // ---------- overview analysis ----------
-const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void; onTest: (id: string) => void; onChapter: (s: SubjectName, c: string) => void }> = ({ student, onSubject, onTest, onChapter }) => {
+const Overview: React.FC<{ student: Student; group: string; setGroup: (g: string) => void; onSubject: (s: SubjectName) => void; onTest: (id: string) => void; onChapter: (s: SubjectName, c: string) => void }> = ({ student, group, setGroup, onSubject, onTest, onChapter }) => {
   const sec = sectionById(student.sectionId)!;
   const allTests = studentTests(student);
-  const groups = useMemo(() => {
-    const own = examFamily(sectionById(student.sectionId)!);
-    const rank = (g: string) => (/syllabus/.test(g) ? 0 : g === own ? 1 : 2);
-    return [...new Set(allTests.map((t) => t.group))].sort((a, b) => rank(a) - rank(b));
-  }, [allTests, student.sectionId]);
-  const [group, setGroup] = useState('All tests');
+  const groups = useGroups(student);
   const tests = useMemo(() => (group === 'All tests' ? allTests : allTests.filter((t) => t.group === group)), [allTests, group]);
   const board = leaderboard(student.sectionId);
   const me = board.find((b) => b.st.id === student.id)!;
@@ -157,12 +182,7 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
   const last10 = tests.slice(-10);
   return (
     <div className="space-y-5">
-      {groups.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-slate-500 mr-1">Tests</span>
-          {['All tests', ...groups].map((g) => <Chip key={g} active={group === g} onClick={() => setGroup(g)}>{g === 'All tests' ? g : `${g}${/syllabus/.test(g) ? '' : ' mock tests'}${g === examFamily(sec) ? ' (your batch)' : ''}`}</Chip>)}
-        </div>
-      )}
+      <GroupChips student={student} group={group} setGroup={setGroup} />
       <div className="flex flex-wrap gap-2">
         <Chip active={picked === 'All'} onClick={() => setFilter('All')}>All</Chip>
         {groupSubjects.map((s) => <Chip key={s} active={picked === s} onClick={() => setFilter(s)}><span className="inline-flex items-center gap-1.5"><SubjectIcon subject={s} className="w-5 h-5" />{s}</span></Chip>)}
@@ -209,7 +229,7 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
 
       <Card title="Chapters report">
         <div className="grid sm:grid-cols-2 gap-x-8 gap-y-3">
-          {subs.flatMap((sub) => chapterReport(student, sub).map((c) => ({ ...c, sub }))).sort((a, b) => a.accuracy - b.accuracy).slice(0, 12).map((c) => (
+          {subs.flatMap((sub) => chapterReport(student, sub, group).map((c) => ({ ...c, sub }))).sort((a, b) => a.accuracy - b.accuracy).slice(0, 12).map((c) => (
             <button key={c.sub + c.chapter} onClick={() => onChapter(c.sub, c.chapter)} className="text-left group">
               <div className="flex justify-between items-center text-xs mb-1"><span className="inline-flex items-center gap-2 text-slate-700 group-hover:text-[#a3161b]"><ChapterIcon chapter={c.chapter} className="w-5 h-5" />{c.chapter} <span className="text-slate-500">· {c.sub}</span></span><b className="text-slate-900">{c.accuracy}%</b></div>
               <Bar value={c.accuracy} color={c.accuracy >= 70 ? GREEN : c.accuracy >= 45 ? AMBER : RED} />
@@ -223,10 +243,10 @@ const Overview: React.FC<{ student: Student; onSubject: (s: SubjectName) => void
 };
 
 // ---------- subject level ----------
-const SubjectAnalysis: React.FC<{ student: Student; subject: SubjectName; onBack: () => void; onTest: (id: string) => void; onChapter: (c: string) => void }> = ({ student, subject, onBack, onTest, onChapter }) => {
-  const tests = studentTests(student);
+const SubjectAnalysis: React.FC<{ student: Student; group: string; setGroup: (g: string) => void; subject: SubjectName; onBack: () => void; onTest: (id: string) => void; onChapter: (c: string) => void }> = ({ student, group, setGroup, subject, onBack, onTest, onChapter }) => {
+  const tests = studentTests(student).filter((t) => group === 'All tests' || t.group === group);
   const rows = tests.flatMap((t) => { const s = t.subjects.find((x) => x.subject === subject); return s ? [{ t, s }] : []; });
-  const chapters = chapterReport(student, subject);
+  const chapters = chapterReport(student, subject, group);
   const ranks = useMemo(() => chapterRanks(student, subject), [student, subject]);
   const sum = rows.reduce((a, r) => ({ c: a.c + r.s.correct, w: a.w + r.s.wrong, k: a.k + r.s.skipped, m: a.m + r.s.marks, x: a.x + r.s.max, mins: a.mins + r.s.mins }), { c: 0, w: 0, k: 0, m: 0, x: 0, mins: 0 });
   const strong = [...chapters].sort((a, b) => b.accuracy - a.accuracy).slice(0, 3);
@@ -239,7 +259,8 @@ const SubjectAnalysis: React.FC<{ student: Student; subject: SubjectName; onBack
   }, [student, subject]);
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="block text-xs font-semibold text-[#a3161b] hover:underline">← Back</button>
+      <BackButton onClick={onBack} />
+      <GroupChips student={student} group={group} setGroup={setGroup} />
       <h3 className="text-base font-bold font-heading text-slate-900 inline-flex items-center gap-3"><SubjectIcon subject={subject} className="w-10 h-10" />{subject} analysis</h3>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Subject rank" value={rank} suffix="in section" />
@@ -299,14 +320,15 @@ const SubjectAnalysis: React.FC<{ student: Student; subject: SubjectName; onBack
 };
 
 // ---------- chapter level: every test this chapter appeared in, question by question ----------
-const ChapterAnalysis: React.FC<{ student: Student; subject: SubjectName; chapter: string; onBack: () => void; onTest: (id: string) => void }> = ({ student, subject, chapter, onBack, onTest }) => {
-  const rows = useMemo(() => chapterTests(student, subject, chapter), [student, subject, chapter]);
-  const row = chapterReport(student, subject).find((c) => c.chapter === chapter)!;
+const ChapterAnalysis: React.FC<{ student: Student; group: string; setGroup: (g: string) => void; subject: SubjectName; chapter: string; onBack: () => void; onTest: (id: string) => void }> = ({ student, group, setGroup, subject, chapter, onBack, onTest }) => {
+  const rows = useMemo(() => chapterTests(student, subject, chapter, group), [student, subject, chapter, group]);
+  const row = chapterReport(student, subject, group).find((c) => c.chapter === chapter)!;
   const rank = chapterRanks(student, subject)[chapter];
   const mins = Math.round(rows.reduce((a, r) => a + r.secs, 0) / 60);
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="block text-xs font-semibold text-[#a3161b] hover:underline">← Back</button>
+      <BackButton onClick={onBack} />
+      <GroupChips student={student} group={group} setGroup={setGroup} />
       <h3 className="text-base font-bold font-heading text-slate-900 inline-flex items-center gap-3"><ChapterIcon chapter={chapter} className="w-9 h-9" />{chapter}<span className="text-xs font-medium text-slate-500">· {subject}</span></h3>
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatCard label="Chapter score" value={row.percent} suffix="%" tone="green" />
@@ -315,6 +337,7 @@ const ChapterAnalysis: React.FC<{ student: Student; subject: SubjectName; chapte
         <StatCard label="Accuracy" value={row.accuracy} suffix="% of attempted" tone="gold" />
         <StatCard label="Time on chapter" value={mins} suffix="minutes" tone="slate" />
       </div>
+      {rows.length === 0 && <Card><p className="text-sm text-slate-500">This chapter did not appear in the selected tests. Choose another test group above.</p></Card>}
       {rows.map(({ test, questions, correct, wrong, skipped, marks, max, secs }) => (
         <Card key={test.id} title={`${test.name} · ${test.date}`} right={<button onClick={() => onTest(test.id)} className="px-3 py-1.5 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">View full test report</button>}>
           <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600 mb-3">
@@ -403,7 +426,7 @@ const TestAnalysis: React.FC<{ student: Student; testId: string; onBack: () => v
   }, [test]);
   return (
     <div className="space-y-5">
-      <button onClick={onBack} className="block text-xs font-semibold text-[#a3161b] hover:underline">← Back</button>
+      <BackButton onClick={onBack} />
       <div className="flex flex-wrap items-baseline gap-3"><h3 className="text-base font-bold font-heading text-slate-900">{test.name}</h3><span className="text-xs text-slate-500">{test.date} · {test.kind} test</span></div>
 
       <TabBar items={['Overview', 'Question paper', 'Key answer', 'Solution', `Correct (${test.correct})`, `Incorrect (${test.wrong})`, `Skipped (${test.skipped})`]} value={ttab} onChange={setTtab} />
