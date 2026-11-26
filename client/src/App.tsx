@@ -583,18 +583,8 @@ export function App() {
               <BoardMarksPage />
             </div>
           ) : (activeTab === 'questions' || activeTab === 'question-papers') ? (
-            <div className="space-y-3 max-w-[1600px] mx-auto px-4">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <h1 className="text-lg font-bold text-slate-900 font-heading">Questions &amp; Tests</h1>
-              </div>
-              <PaperStudioFrame />
+            <div className="max-w-[1600px] mx-auto">
+              <PaperStudioFrame onBack={() => setActiveTab('dashboard-home')} />
             </div>
           ) : activeTab === 'live-class' ? (
             <div className="space-y-6 max-w-7xl mx-auto">

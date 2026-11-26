@@ -10,6 +10,8 @@ import { SAMPLE_QUESTIONS } from "./samples.js";
 import { icon } from "./icons.js";
 import { initTests } from "./tests.js";
 import { initExtra } from "./extra.js";
+import { initSelectMenu } from "./select-menu.js";
+initSelectMenu();   // the same themed dropdown menu as the rest of SIRMV
 import { viewSyllabus, viewTable } from "./syllabus-table.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -48,9 +50,13 @@ $("#hamb").onclick = () => document.body.classList.toggle("rail-mini");
 function shell(title, back, tabs) {
   $("#page-title").textContent = title;
   const b = $("#page-back");
-  b.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>`;
-  b.href = back?.href || "#add";
-  b.title = back?.label || "Back";
+  b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="currentColor" stroke="none"/><path d="M16 12H8M12 8l-4 4 4 4" stroke="#a3161b"/></svg><span></span>`;
+  // inside SIRMV the two main pages go back to the SIRMV dashboard
+  const toDash = document.documentElement.classList.contains("embedded") && (title === "Questions" || title === "Tests");
+  b.querySelector("span").textContent = toDash ? "Back to Dashboard" : (back?.label || "Back");
+  b.href = toDash ? "#" : (back?.href || "#add");
+  b.title = toDash ? "Back to Dashboard" : (back?.label || "Back");
+  b.onclick = toDash ? (e) => { e.preventDefault(); window.parent.postMessage({ type: "ps-dashboard" }, location.origin); } : null;
   $("#page-crumbs").textContent = ["Paper Studio", ...(back?.crumbs || [title]), ...(tabs.find((t) => t.on)?.label ? [tabs.find((t) => t.on).label] : [])].join(" · ");
   const t = $("#tabs");
   t.innerHTML = "";
