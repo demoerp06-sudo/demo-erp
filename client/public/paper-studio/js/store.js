@@ -57,3 +57,8 @@ export async function getQuestionsByIds(ids) {
   const map = new Map(all.map((q) => [q.id, q]));
   return ids.map((id) => map.get(id)).filter(Boolean);
 }
+
+// Question documents (e.g. "2023 NEET WORKSHOP") - shared like papers and questions
+export const listDocuments = () => call("/documents");
+export const saveDocument = (d) => put("documents", d);
+export const deleteDocument = (id) => call(`/documents/${encodeURIComponent(id)}`, { method: "DELETE" });

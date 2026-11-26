@@ -16,3 +16,51 @@ html.embedded body.rail-mini .rail-l { display: block; }
 html.embedded main#main { padding: 16px 4px 40px; }
 html.embedded .main-col { width: 100%; }
 html.embedded .page-head { display: none; }
+
+/* ---- layout of the Questions / Tests pages (tab row centred, cards in a column) ---- */
+html.embedded .steps { justify-content: center; border-bottom: 1px solid #ecd6d7; padding: 0 0 10px; margin-bottom: 26px; }
+html.embedded .steps a, html.embedded .steps button { transition: background .2s ease, color .2s ease, transform .2s ease; }
+html.embedded .steps a:hover, html.embedded .steps button:hover { transform: translateY(-2px); }
+.pg { max-width: 1040px; margin: 0 auto; }
+.pg-head { display: flex; align-items: center; justify-content: space-between; margin: 0 0 14px; }
+.pg-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 19px; color: #2b1a1a; }
+.pg-head h2 .ic { color: var(--mt-maroon-2); }
+.rows { display: flex; flex-direction: column; gap: 14px; }
+.row-card { display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid #ecd6d7; border-radius: 18px; padding: 16px 22px; color: inherit;
+  text-decoration: none; transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.row-card .rc-main { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.row-card .rc-main b { font: 600 16px Poppins, Inter, sans-serif; color: #2b1a1a; }
+.fl { display: block; font-size: 13.5px; color: var(--label); margin: 0 0 16px; }
+.fl select, .fl input { display: block; width: 100%; margin-top: 6px; padding: 12px 14px; border-radius: 12px; font-size: 14px; }
+.fl2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.card-f { border-top: 1px solid #f0e2e3; margin: 8px -22px -18px; padding: 14px 22px; }
+.err-grid { display: grid; grid-template-columns: 380px 1fr; gap: 18px; align-items: start; max-width: 1220px; margin: 0 auto; }
+.err-grid .card { max-width: none; }
+.err-tabs { display: flex; gap: 6px; border-bottom: 1px solid #f0e2e3; margin: -6px -6px 14px; padding: 0 6px; }
+.err-tabs button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 10px 14px; font: 600 13px Inter, sans-serif; color: #64748b; cursor: pointer; border-bottom: 2px solid transparent; }
+.err-tabs button.on { color: var(--mt-red); border-bottom-color: var(--mt-red); }
+.empty { text-align: center; color: #94a3b8; padding: 40px 20px; }
+.empty p { margin: 10px 0 0; }
+@media (max-width: 860px) { .fl2, .err-grid { grid-template-columns: 1fr; } }
+
+/* ---- the same block effects as the SIRMV pages (mt-theme.css) ---- */
+@keyframes mt-pop-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+#view > * { animation: mt-pop-in .5s cubic-bezier(.22, 1, .36, 1) both; }
+#view > *:nth-child(2) { animation-delay: .06s; } #view > *:nth-child(3) { animation-delay: .12s; }
+.card, .qcard, .row-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.card:hover, .qcard:hover { border-color: #e6c8c9; box-shadow: 0 8px 24px -12px rgba(14, 19, 48, .18); }
+a.row-card:hover, .row-card:hover { transform: translateY(-2px); border-color: #dcb0b2; box-shadow: 0 12px 28px -14px rgba(14, 19, 48, .28); }
+.btn { transition: transform .2s ease, box-shadow .2s ease, background .2s ease, color .2s ease, border-color .2s ease; }
+.btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(140, 17, 24, .45); }
+.btn:not(:disabled):active { transform: none; filter: brightness(.96); }
+.btn-blue { position: relative; overflow: hidden; }
+.btn-blue::before { content: ""; position: absolute; inset: 0; background: #a3161b; transform: translateX(-101%); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
+.btn-blue:not(:disabled):hover::before { transform: translateX(0); }
+.btn-blue > *, .btn-blue .ic { position: relative; z-index: 1; }
+.btn-blue { isolation: isolate; } .btn-blue::before { z-index: -1; }
+input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { border-color: #c7222a !important; box-shadow: 0 0 0 3px rgba(199, 34, 42, .14) !important; outline: none; }
+input[type=checkbox], input[type=radio] { accent-color: #c7222a; }
+@media (prefers-reduced-motion: reduce) { #view > * { animation: none; } .btn-blue::before { transition: none; } }
+
+.btn-blue:not(:disabled):hover { color: #fff; }
+.rows .empty, .pg .empty { max-width: none; width: 100%; }

@@ -154,7 +154,8 @@ export function initTests(ctx) {
   const testsTabs = (on) => [
     { label: "New Test", ic: "plus", href: "#tests", on: on === "new" },
     { label: "Unpublished Tests", ic: "edit", href: "#tests/unpublished", on: on === "unpublished" },
-    { label: "Published Tests", ic: "papers", href: "#tests/published", on: on === "published" },
+    { label: "Published Tests", ic: "check", href: "#tests/published", on: on === "published" },
+    { label: "Students Errors", ic: "alert", href: "#tests/errors", on: on === "errors" },
   ];
 
   // ---------------------------------------------------------------- session form (new + settings)

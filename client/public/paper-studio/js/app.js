@@ -9,6 +9,7 @@ import { generateSets, syncSets, reshuffleSet, swapInSet, moveInSet, keyText, se
 import { SAMPLE_QUESTIONS } from "./samples.js";
 import { icon } from "./icons.js";
 import { initTests } from "./tests.js";
+import { initExtra } from "./extra.js";
 import { viewSyllabus, viewTable } from "./syllabus-table.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -38,7 +39,7 @@ function modal(title, bodyHTML, { wide } = {}) {
 // ======================================================================== shell: sidebar, banner, tabs
 const SIDE = [
   { r: "tests/unpublished", label: "Tests", ic: "papers", match: ["tests", "test", "paper", "papers"] },
-  { r: "bank", label: "Questions", ic: "bank", match: ["add", "bank", "db", "syllabus", "table"] },
+  { r: "db", label: "Questions", ic: "bank", match: ["add", "bank", "db", "syllabus", "table", "documents", "qpapers", "tagging"] },
 ];
 $("#hamb").innerHTML = icon("menu", 18);
 $("#hamb").onclick = () => document.body.classList.toggle("rail-mini");
@@ -64,11 +65,19 @@ function shell(title, back, tabs) {
   }
 }
 const questionTabs = (on) => [
-  { label: "View", ic: "eye", href: "#bank", on: on === "bank" },
+  { label: "View", ic: "eye", href: "#db", on: on === "db" || on === "bank" },
   { label: "New", ic: "plus", href: "#add", on: on === "add" },
-  { label: "Database", ic: "layers", href: "#db", on: on === "db" },
+  { label: "Documents", ic: "layers", href: "#documents", on: on === "documents" },
+  { label: "Papers", ic: "papers", href: "#qpapers", on: on === "qpapers" },
   { label: "Syllabus", ic: "list", href: "#syllabus", on: on === "syllabus" },
-  { label: "Table", ic: "doc", href: "#table", on: on === "table" },
+  { label: "Tagging", ic: "tag", href: "#tagging", on: on === "tagging" },
+  { label: "Table", ic: "table", href: "#table", on: on === "table" },
+];
+const testsTabs = (on) => [
+  { label: "New Test", ic: "plus", href: "#tests", on: on === "new" },
+  { label: "Unpublished Tests", ic: "edit", href: "#tests/unpublished", on: on === "unpublished" },
+  { label: "Published Tests", ic: "check", href: "#tests/published", on: on === "published" },
+  { label: "Students Errors", ic: "alert", href: "#tests/errors", on: on === "errors" },
 ];
 
 // ======================================================================== College database
@@ -182,8 +191,10 @@ async function viewDb() {
 
 // ======================================================================== routing
 const T = initTests({ view, shell, toast, store, modal, newPaper: (...a) => newPaper(...a), editQuestion: (...a) => editQuestion(...a) });
+const X = initExtra({ view, shell, toast, store, modal, newPaper: (...a) => newPaper(...a), questionTabs, testsTabs });
 const routes = {
-  tests: T.tests, test: T.test, add: viewAdd, bank: viewBank, db: viewDb,
+  tests: (arg) => (arg === "errors" ? X.errors() : T.tests(arg)), test: T.test, add: viewAdd, bank: viewBank, db: X.find,
+  documents: X.documents, qpapers: X.qpapers, tagging: X.tagging,
   syllabus: () => viewSyllabus(view, { shell, tabs: questionTabs("syllabus") }),
   table: () => viewTable(view, { shell, tabs: questionTabs("table"), toast }),
   papers: () => { location.hash = "tests/published"; }, paper: viewPaper,

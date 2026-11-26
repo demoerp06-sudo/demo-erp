@@ -17,7 +17,7 @@ let ready: Promise<void> | null = null;
 const ensure = () => (ready ||= execute(`CREATE TABLE IF NOT EXISTS ps_docs (
   kind TEXT NOT NULL, id TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT NOW(), updated_by TEXT,
   PRIMARY KEY (kind, id))`).then(() => {}).catch((e) => { ready = null; throw e; }));
-const KINDS = ['questions', 'papers'];
+const KINDS = ['questions', 'papers', 'documents'];
 
 paperStudioRouter.get('/store/:kind', async (req, res) => {
   if (!KINDS.includes(req.params.kind)) return res.status(404).end();
@@ -113,9 +113,13 @@ function keysFor(subject: string, klass: string): string[] {
   return (['11', '12'].includes(klass) ? [klass] : ['11', '12']).map((c) => `${stem}_${c}`).filter((k) => BY_KEY.has(k));
 }
 paperStudioRouter.get('/wizard/chapters', async (req, res) => {
-  const out: any[] = [];
-  for (const key of keysFor(String(req.query.subject || ''), String(req.query.klass || 'Both')))
-    for (const c of await chapters(key)) out.push({ ...c, db: key, klass: BY_KEY.get(key)!.klass });
+  const out: any[] = []; let lastErr: any = null, ok = 0;
+  const keys = keysFor(String(req.query.subject || ''), String(req.query.klass || 'Both'));
+  for (const key of keys) {            // one class database being down should not hide the other
+    try { for (const c of await chapters(key)) out.push({ ...c, db: key, klass: BY_KEY.get(key)!.klass }); ok++; }
+    catch (e) { lastErr = e; }
+  }
+  if (!ok && lastErr) throw lastErr;
   res.json(out);
 });
 paperStudioRouter.post('/wizard/topics', async (req, res) => {
