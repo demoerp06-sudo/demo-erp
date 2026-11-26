@@ -49,7 +49,7 @@ interface ChapterMeta {
 
 export const QuestionPaperSuite: React.FC = () => {
   // Navigation tabs
-  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved' | 'ocr'>('blueprint');
+  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved' | 'ocr' | 'studio'>('blueprint');
   const [activeSetCode, setActiveSetCode] = useState<'P' | 'Q' | 'R' | 'S'>('P');
 
   // Blueprint form state
@@ -442,6 +442,16 @@ export const QuestionPaperSuite: React.FC = () => {
         >
           <Award className="w-3.5 h-3.5" />
           6. OMR Evaluation Grader
+        </button>
+
+        <button
+          onClick={() => setActiveTab('studio')}
+          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition ${
+            activeTab === 'studio' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5" />
+          Paper Studio
         </button>
 
         <button
@@ -1161,6 +1171,17 @@ export const QuestionPaperSuite: React.FC = () => {
       {/* ------------------------------------------------------------- */}
       {/* TAB 7: SAVED ARCHIVE */}
       {/* ------------------------------------------------------------- */}
+      {activeTab === 'studio' && (
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <iframe
+            title="Paper Studio"
+            src="/paper-studio/index.html"
+            className="w-full block"
+            style={{ height: 'calc(100vh - 190px)', minHeight: 560, border: 0 }}
+          />
+        </div>
+      )}
+
       {activeTab === 'ocr' && (
         <React.Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading…</div>}><OcrQuestionBank /></React.Suspense>
       )}

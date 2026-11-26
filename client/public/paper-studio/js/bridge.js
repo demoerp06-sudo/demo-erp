@@ -1,0 +1,21 @@
+// Connects Paper Studio to SIRMV (same origin, so the SIRMV login token is available here).
+// Re-routes its original API paths to /api/paper-studio and attaches the signed-in user's token.
+(function () {
+  var MAP = [
+    [/^\/api\/db\//, "/api/paper-studio/db/"],
+    [/^\/api\/wizard\//, "/api/paper-studio/wizard/"],
+    [/^\/api\/tests\/bank/, "/api/paper-studio/tests-bank"],
+    [/^\/api\/convert/, "/api/paper-studio/convert"],
+    [/^\/api\/ocr\/status/, "/api/paper-studio/ocr-status"],
+  ];
+  var orig = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    if (typeof input === "string" && input.indexOf("/api/") === 0) {
+      for (var i = 0; i < MAP.length; i++) input = input.replace(MAP[i][0], MAP[i][1]);
+      var tok = ""; try { tok = localStorage.getItem("sirmv_token") || ""; } catch (e) { /* blocked */ }
+      init = init || {};
+      init.headers = Object.assign({}, init.headers || {}, tok ? { Authorization: "Bearer " + tok } : {});
+    }
+    return orig(input, init);
+  };
+})();

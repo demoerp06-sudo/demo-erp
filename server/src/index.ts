@@ -32,6 +32,7 @@ import { floorIssuesRouter } from './routes/floorIssues';
 import { grievancesRouter } from './routes/grievances';
 import { questionPapersRouter } from './routes/questionPapers';
 import { ocrQuestionsRouter } from './routes/ocrQuestions';
+import { paperStudioRouter } from './routes/paperStudio';
 import { parentConnectRouter } from './routes/parentConnect';
 import { brandingRouter } from './routes/branding';
 
@@ -85,6 +86,7 @@ app.use('/api/floor-issues', floorIssuesRouter);
 app.use('/api/grievances', grievancesRouter);
 app.use('/api/question-papers', questionPapersRouter);
 app.use('/api/ocr-questions', ocrQuestionsRouter);
+app.use('/api/paper-studio', paperStudioRouter);
 app.use('/api/parent-connect', parentConnectRouter);
 app.use('/api/branding', brandingRouter);
 
