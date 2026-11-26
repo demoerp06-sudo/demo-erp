@@ -10,6 +10,7 @@
     [/^\/api\/ocr\/status/, "/api/paper-studio/ocr-status"],
   ];
   // Where SIRMV's API lives (the page that embeds us passes it: it can be a separate backend, not this origin).
+  try { document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || ""; } catch (e) { /* none */ }
   var BASE = "";
   try { BASE = (new URLSearchParams(location.search).get("api") || "").replace(/\/$/, ""); } catch (e) { /* none */ }
   var orig = window.fetch.bind(window);

@@ -38,7 +38,7 @@ const LiveClassModule = lazyWithRetry(() => import('./pages/LiveClassModule').th
 const TestsAndMarksModule = lazyWithRetry(() => import('./pages/TestsAndMarksModule').then((m) => ({ default: m.TestsAndMarksModule })));
 const ClassesPage = lazyWithRetry(() => import('./pages/ClassesPage').then((m) => ({ default: m.ClassesPage })));
 const BatchesPage = lazyWithRetry(() => import('./pages/BatchesPage').then((m) => ({ default: m.BatchesPage })));
-const TestsPage = lazyWithRetry(() => import('./pages/TestsPage').then((m) => ({ default: m.TestsPage })));
+const TestsHub = lazyWithRetry(() => import('./components/TestsHub').then((m) => ({ default: m.TestsHub })));
 const BoardMarksPage = lazyWithRetry(() => import('./pages/BoardMarksPage').then((m) => ({ default: m.BoardMarksPage })));
 const NoticeboardModule = lazyWithRetry(() => import('./pages/NoticeboardModule').then((m) => ({ default: m.NoticeboardModule })));
 const FeeModule = lazyWithRetry(() => import('./pages/FeeModule').then((m) => ({ default: m.FeeModule })));
@@ -563,7 +563,7 @@ export function App() {
                   <p className="text-xs text-slate-500">{brand.collegeName} • Online & Offline Tests</p>
                 </div>
               </div>
-              {user?.role === 'STUDENT' ? <StudentTestsView /> : <TestsPage />}
+              {user?.role === 'STUDENT' ? <StudentTestsView /> : <TestsHub />}
             </div>
           ) : activeTab === 'board-marks' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
@@ -583,8 +583,21 @@ export function App() {
               <BoardMarksPage />
             </div>
           ) : (activeTab === 'questions' || activeTab === 'question-papers') ? (
-            <div className="max-w-[1600px] mx-auto">
-              <PaperStudioFrame onBack={() => setActiveTab('dashboard-home')} />
+            <div className="space-y-6 max-w-7xl mx-auto">
+              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
+                <button
+                  onClick={() => setActiveTab('dashboard-home')}
+                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
+                  title="Back to Dashboard"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div>
+                  <h1 className="text-lg font-bold text-slate-900 font-heading">Questions</h1>
+                  <p className="text-xs text-slate-500">{brand.collegeName} • Question bank, documents and papers</p>
+                </div>
+              </div>
+              <PaperStudioFrame mode="questions" offset={210} />
             </div>
           ) : activeTab === 'live-class' ? (
             <div className="space-y-6 max-w-7xl mx-auto">

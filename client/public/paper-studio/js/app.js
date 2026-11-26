@@ -56,6 +56,7 @@ function shell(title, back, tabs) {
   b.querySelector("span").textContent = toDash ? "Back to Dashboard" : (back?.label || "Back");
   b.href = toDash ? "#" : (back?.href || "#add");
   b.title = toDash ? "Back to Dashboard" : (back?.label || "Back");
+  document.documentElement.dataset.inner = toDash ? "0" : "1";
   b.onclick = toDash ? (e) => { e.preventDefault(); window.parent.postMessage({ type: "ps-dashboard" }, location.origin); } : null;
   $("#page-crumbs").textContent = ["Paper Studio", ...(back?.crumbs || [title]), ...(tabs.find((t) => t.on)?.label ? [tabs.find((t) => t.on).label] : [])].join(" · ");
   const t = $("#tabs");
@@ -206,7 +207,7 @@ const routes = {
   papers: () => { location.hash = "tests/published"; }, paper: viewPaper,
 };
 async function go() {
-  const [name, arg, arg2] = (location.hash.slice(1) || "tests/unpublished").split("/");
+  const [name, arg, arg2] = (location.hash.slice(1) || (document.documentElement.dataset.mode === "questions" ? "db" : "tests/unpublished")).split("/");
   $("#side-nav").innerHTML = SIDE.map((s) => `<a href="#${s.r}" class="rail-tile ${s.match.includes(name) ? "on" : ""}" title="${s.label}">
     <span class="rail-ic">${icon(s.ic, 18)}</span><span class="rail-l">${s.label}</span></a>`).join("");
   window.scrollTo(0, 0);

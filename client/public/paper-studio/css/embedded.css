@@ -2,7 +2,7 @@
 html.embedded, html.embedded body { background: transparent; }
 html.embedded body { flex-direction: column; min-height: 0; }
 html.embedded .mt-navbar, html.embedded .rail-logo, html.embedded .rail .hamb { display: none; }
-html.embedded .rail { position: static; width: auto; height: auto; overflow: visible; flex-direction: row; background: transparent;
+html.embedded .rail { display: none; position: static; width: auto; height: auto; overflow: visible; flex-direction: row; background: transparent;
   padding: 4px 4px 0; gap: 8px; align-items: center; }
 html.embedded .rail-nav { flex-direction: row; gap: 8px; width: auto; }
 html.embedded .rail-tile { flex-direction: row; gap: 8px; padding: 7px 14px 7px 8px; border-radius: 999px; background: #fff; color: #475569;
@@ -17,7 +17,6 @@ html.embedded main#main { padding: 16px 4px 40px; }
 html.embedded .main-col { width: 100%; }
 
 /* ---- layout of the Questions / Tests pages (tab row centred, cards in a column) ---- */
-html.embedded .steps { justify-content: center; border-bottom: 1px solid #ecd6d7; padding: 0 0 10px; margin-bottom: 26px; }
 html.embedded .steps a, html.embedded .steps button { transition: background .2s ease, color .2s ease, transform .2s ease; }
 html.embedded .steps a:hover, html.embedded .steps button:hover { transform: translateY(-2px); }
 .pg { max-width: 1040px; margin: 0 auto; }
@@ -42,66 +41,42 @@ html.embedded .steps a:hover, html.embedded .steps button:hover { transform: tra
 .empty p { margin: 10px 0 0; }
 @media (max-width: 860px) { .fl2, .err-grid { grid-template-columns: 1fr; } }
 
-/* ---- the same block effects as the SIRMV pages (mt-theme.css) ---- */
-@keyframes mt-pop-in { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
-#view > * { animation: mt-pop-in .5s cubic-bezier(.22, 1, .36, 1) both; }
-#view > *:nth-child(2) { animation-delay: .06s; } #view > *:nth-child(3) { animation-delay: .12s; }
-.card, .qcard, .row-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
-.card:hover, .qcard:hover { border-color: #e6c8c9; box-shadow: 0 8px 24px -12px rgba(14, 19, 48, .18); }
-a.row-card:hover, .row-card:hover { transform: translateY(-2px); border-color: #dcb0b2; box-shadow: 0 12px 28px -14px rgba(14, 19, 48, .28); }
-.btn { transition: transform .2s ease, box-shadow .2s ease, background .2s ease, color .2s ease, border-color .2s ease; }
-.btn:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 8px 18px -8px rgba(140, 17, 24, .45); }
-.btn:not(:disabled):active { transform: none; filter: brightness(.96); }
-.btn-blue { position: relative; overflow: hidden; }
-.btn-blue::before { content: ""; position: absolute; inset: 0; background: #a3161b; transform: translateX(-101%); transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
-.btn-blue:not(:disabled):hover::before { transform: translateX(0); }
-.btn-blue > *, .btn-blue .ic { position: relative; z-index: 1; }
-.btn-blue { isolation: isolate; } .btn-blue::before { z-index: -1; }
-input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { border-color: #c7222a !important; box-shadow: 0 0 0 3px rgba(199, 34, 42, .14) !important; outline: none; }
-input[type=checkbox], input[type=radio] { accent-color: #c7222a; }
-@media (prefers-reduced-motion: reduce) { #view > * { animation: none; } .btn-blue::before { transition: none; } }
-
-.btn-blue:not(:disabled):hover { color: #fff; }
-.rows .empty, .pg .empty { max-width: none; width: 100%; }
-
 
 /* =====================================================================================================
-   Banner + tab strip (layout of the reference), drawn in SIRMV's colours and effects
+   Standard SIRMV page look: no banner. Tests/Questions switch and the tabs use the same segmented buttons as the Tests page
    ===================================================================================================== */
 html.embedded main#main { padding: 0 0 40px; }
-html.embedded .page-head { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: none; margin: 0;
-  padding: 30px 20px 26px; background: #a3161b; color: #fff; border-radius: 22px 22px 0 0; position: relative; }
-html.embedded .page-head > div { order: 1; text-align: center; }
-html.embedded .page-head h1 { color: #fff; font: 700 30px/1.2 Poppins, Inter, sans-serif; margin: 0; }
-html.embedded .page-head .crumbs { display: none; }
-html.embedded .back-btn { order: 2; display: inline-flex; align-items: center; gap: 8px; width: auto; height: auto; padding: 4px 8px; border: 0; background: none;
-  box-shadow: none; border-radius: 8px; color: #fff; font: 500 14px Inter, sans-serif; text-decoration: underline; text-decoration-color: rgba(255,255,255,.7); text-underline-offset: 3px; }
-html.embedded .back-btn:hover { background: rgba(255,255,255,.12); text-decoration-color: #e6c28f; transform: none; }
+html.embedded .rail { position: static; width: auto; height: auto; flex-direction: row; background: transparent; padding: 0 0 12px; overflow: visible; }
+html.embedded .rail-nav { display: inline-flex; gap: 6px; padding: 6px; background: #f1f5f9; border-radius: 16px; width: auto; }
+html.embedded .rail-tile { display: inline-flex; flex-direction: row; align-items: center; gap: 7px; padding: 6px 14px; border: 0; border-radius: 12px; background: transparent;
+  color: #64748b; font: 700 12px Inter, sans-serif; box-shadow: none; transition: color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+html.embedded .rail-ic { width: 16px; height: 16px; background: none; color: inherit; box-shadow: none; border-radius: 0; }
+html.embedded .rail-ic svg { width: 14px; height: 14px; }
+html.embedded .rail-l { font-size: 12px; font-weight: 700; }
+html.embedded .rail-tile:hover { color: #a3161b; background: transparent; }
+html.embedded .rail-tile.on { background: #fff; color: #a3161b; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+html.embedded .rail-tile.on .rail-ic { background: none; color: #a3161b; }
 
-/* Tests / Questions switch sits in the banner's corner */
-html.embedded .rail { position: absolute; top: 16px; right: 22px; z-index: 6; padding: 0; }
-html.embedded .rail-tile { padding: 5px 12px 5px 6px; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.38); color: #fff; }
-html.embedded .rail-tile:hover { background: rgba(255,255,255,.22); }
-html.embedded .rail-ic { width: 22px; height: 22px; background: #fff; color: #a3161b; }
-html.embedded .rail-l { font-size: 12.5px; }
-html.embedded .rail-tile.on { background: #fff; border-color: #fff; color: #a3161b; }
-html.embedded .rail-tile.on .rail-ic { background: #a3161b; color: #fff; }
+html.embedded .steps { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; padding: 14px 16px; margin: 0 0 20px; background: #fff;
+  border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); overflow: visible; }
+html.embedded .steps a, html.embedded .steps button { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border: 0; border-radius: 12px;
+  background: #f1f5f9; color: #64748b; font: 700 12px Inter, sans-serif; transform: none; transition: color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+html.embedded .steps .ic { width: 14px; height: 14px; color: inherit; }
+html.embedded .steps a:hover, html.embedded .steps button:hover { background: #f1f5f9; color: #a3161b; transform: none; }
+html.embedded .steps .on { background: #fff; color: #a3161b; box-shadow: 0 0 0 1px #ecd6d7, 0 1px 2px rgba(15, 23, 42, .1); }
 
-/* white strip, tabs divided by thin lines, active tab: coloured text + thick underline */
-html.embedded .steps { display: flex; justify-content: center; align-items: stretch; flex-wrap: wrap; gap: 0; background: #fff; max-width: none;
-  margin: 0 0 28px; padding: 0 12px; border: 1px solid #ecd6d7; border-top: 0; border-radius: 0 0 22px 22px; overflow: hidden;
-  box-shadow: 0 10px 22px -16px rgba(74, 7, 9, .35); }
-html.embedded .steps a, html.embedded .steps button { position: relative; display: inline-flex; align-items: center; gap: 10px; padding: 20px 28px; border: 0; border-right: 1px solid #f3e6e7;
-  border-radius: 0; background: #fff; color: #2b1a1a; font: 600 15px Inter, sans-serif; transform: none; transition: color .2s ease, background-color .2s ease; }
-html.embedded .steps a:last-child, html.embedded .steps button:last-child { border-right: 0; }
-html.embedded .steps .ic { width: 19px; height: 19px; color: #8c1118; transition: color .2s ease, filter .45s ease; }
-html.embedded .steps a::after, html.embedded .steps button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #c7222a;
-  transform: scaleX(0); transform-origin: left; transition: transform .3s cubic-bezier(.22, 1, .36, 1); }
-html.embedded .steps a:hover::after, html.embedded .steps button:hover::after, html.embedded .steps .on::after { transform: scaleX(1); }
-html.embedded .steps .on { background: #fff; color: #c7222a; }
-html.embedded .steps .on .ic, html.embedded .steps a:hover .ic, html.embedded .steps button:hover .ic { color: #c7222a; filter: drop-shadow(0 0 5px rgba(217, 168, 90, .9)); }
-html.embedded .steps a:hover, html.embedded .steps button:hover { background: #fff; color: #c7222a; transform: none; }
-@media (max-width: 760px) { html.embedded .steps a, html.embedded .steps button { padding: 14px 16px; font-size: 13.5px; } html.embedded .page-head h1 { font-size: 24px; } html.embedded .rail { display: none; } }
+/* top-level pages: the SIRMV header above the frame already shows the title and back arrow */
+html.embedded .page-head { display: none; }
+html.embedded[data-inner="1"] .page-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid #ded9cf; background: none; max-width: none; }
+html.embedded[data-inner="1"] .page-head h1 { font: 700 18px Poppins, Inter, sans-serif; color: #0f172a; margin: 0; }
+html.embedded[data-inner="1"] .page-head .crumbs { display: block; font-size: 12px; color: #64748b; margin: 0; }
+html.embedded[data-inner="1"] .back-btn { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; background: #fdfcfb;
+  border: 1px solid #ded9cf; border-radius: 12px; color: #475569; text-decoration: none; }
+html.embedded[data-inner="1"] .back-btn span { display: none; }
+html.embedded[data-inner="1"] .back-btn svg circle { display: none; }
+html.embedded[data-inner="1"] .back-btn svg path { stroke: currentColor; }
+html.embedded[data-inner="1"] .back-btn:hover { background: #fff; }
+@media (max-width: 760px) { html.embedded .steps { padding: 10px; } }
 
 /* =====================================================================================================
    Shimmer, glow, dropdowns: the same rules as mt-theme.css
