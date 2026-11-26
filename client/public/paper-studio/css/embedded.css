@@ -1,0 +1,18 @@
+/* Paper Studio shown inside SIRMV: no second header or side rail; its menu becomes a pill row that matches SIRMV. */
+html.embedded, html.embedded body { background: transparent; }
+html.embedded body { flex-direction: column; min-height: 0; }
+html.embedded .mt-navbar, html.embedded .rail-logo, html.embedded .rail .hamb { display: none; }
+html.embedded .rail { position: static; width: auto; height: auto; overflow: visible; flex-direction: row; background: transparent;
+  padding: 4px 4px 0; gap: 8px; align-items: center; }
+html.embedded .rail-nav { flex-direction: row; gap: 8px; width: auto; }
+html.embedded .rail-tile { flex-direction: row; gap: 8px; padding: 7px 14px 7px 8px; border-radius: 999px; background: #fff; color: #475569;
+  border: 1px solid #ded9cf; }
+html.embedded .rail-tile:hover { background: #fdfcfb; }
+html.embedded .rail-ic { width: 26px; height: 26px; border-radius: 50%; background: #fbf3e6; color: var(--mt-maroon-2); box-shadow: none; }
+html.embedded .rail-l { font-size: 13px; font-weight: 600; }
+html.embedded .rail-tile.on { background: #c7222a; border-color: #c7222a; color: #fff; box-shadow: none; }
+html.embedded .rail-tile.on .rail-ic { background: #fff; color: #c7222a; }
+html.embedded body.rail-mini .rail-l { display: block; }
+html.embedded main#main { padding: 16px 4px 40px; }
+html.embedded .main-col { width: 100%; }
+html.embedded .page-head { display: none; }

@@ -1,6 +1,7 @@
 // Connects Paper Studio to SIRMV (same origin, so the SIRMV login token is available here).
 // Re-routes its original API paths to /api/paper-studio and attaches the signed-in user's token.
 (function () {
+  try { if (window.self !== window.top) document.documentElement.classList.add("embedded"); } catch (e) { document.documentElement.classList.add("embedded"); }
   var MAP = [
     [/^\/api\/db\//, "/api/paper-studio/db/"],
     [/^\/api\/wizard\//, "/api/paper-studio/wizard/"],

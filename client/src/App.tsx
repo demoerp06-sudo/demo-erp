@@ -61,7 +61,7 @@ const StudentOutpassView = lazyWithRetry(() => import('./pages/StudentOutpassVie
 const StudentHostelView = lazyWithRetry(() => import('./pages/StudentHostelView').then((m) => ({ default: m.StudentHostelView })));
 const DisciplineRecordsPage = lazyWithRetry(() => import('./pages/DisciplineRecordsPage').then((m) => ({ default: m.DisciplineRecordsPage })));
 const MyProfilePage = lazyWithRetry(() => import('./pages/MyProfilePage').then((m) => ({ default: m.MyProfilePage })));
-const QuestionPaperSuite = lazyWithRetry(() => import('./components/question-paper/QuestionPaperSuite').then((m) => ({ default: m.QuestionPaperSuite })));
+const PaperStudioFrame = lazyWithRetry(() => import('./components/PaperStudioFrame').then((m) => ({ default: m.PaperStudioFrame })));
 
 const AcademicLoading = () => <div className="mt-bars" role="status" aria-label="Loading"><i /><i /><i /></div>;
 
@@ -583,8 +583,8 @@ export function App() {
               <BoardMarksPage />
             </div>
           ) : (activeTab === 'questions' || activeTab === 'question-papers') ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
+            <div className="space-y-3 max-w-[1600px] mx-auto px-4">
+              <div className="flex items-center gap-3">
                 <button
                   onClick={() => setActiveTab('dashboard-home')}
                   className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
@@ -592,16 +592,9 @@ export function App() {
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Question Paper Generator & 4-Set Examination Suite
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • 8-Database Pool (75k+ Qs) • Sets P, Q, R, S • A4 Print Engine • OMR Evaluation
-                  </p>
-                </div>
+                <h1 className="text-lg font-bold text-slate-900 font-heading">Questions &amp; Tests</h1>
               </div>
-              <QuestionPaperSuite />
+              <PaperStudioFrame />
             </div>
           ) : activeTab === 'live-class' ? (
             <div className="space-y-6 max-w-7xl mx-auto">

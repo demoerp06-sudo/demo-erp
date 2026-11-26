@@ -9,7 +9,7 @@ import { ExamFloor3D, FloorRoom, RoomStatus } from '../components/ExamFloor3D';
 import { ExamSeatingView3D, SeatInfo } from '../components/ExamSeatingView3D';
 import { StudentSeatDetailPanel, SeatDetailData } from '../components/StudentSeatDetailPanel';
 import { ExamReports } from './ExamReports';
-import { QuestionPaperSuite } from '../components/question-paper/QuestionPaperSuite';
+import { PaperStudioFrame } from '../components/PaperStudioFrame';
 import { Sparkles, Layers } from 'lucide-react';
 import { CAMPUSES, loadSites } from '../academic/sites';
 
@@ -145,7 +145,7 @@ export const ExamManagementModule: React.FC = () => {
       )}
 
       {view === 'qp-suite' && (
-        <QuestionPaperSuite />
+        <PaperStudioFrame />
       )}
 
       {view === 'list' && (
