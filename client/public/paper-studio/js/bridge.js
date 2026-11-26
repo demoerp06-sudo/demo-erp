@@ -9,10 +9,14 @@
     [/^\/api\/convert/, "/api/paper-studio/convert"],
     [/^\/api\/ocr\/status/, "/api/paper-studio/ocr-status"],
   ];
+  // Where SIRMV's API lives (the page that embeds us passes it: it can be a separate backend, not this origin).
+  var BASE = "";
+  try { BASE = (new URLSearchParams(location.search).get("api") || "").replace(/\/$/, ""); } catch (e) { /* none */ }
   var orig = window.fetch.bind(window);
   window.fetch = function (input, init) {
     if (typeof input === "string" && input.indexOf("/api/") === 0) {
       for (var i = 0; i < MAP.length; i++) input = input.replace(MAP[i][0], MAP[i][1]);
+      if (BASE && BASE !== "/api") input = BASE + input.slice(4);
       var tok = ""; try { tok = localStorage.getItem("sirmv_token") || ""; } catch (e) { /* blocked */ }
       init = init || {};
       init.headers = Object.assign({}, init.headers || {}, tok ? { Authorization: "Bearer " + tok } : {});
