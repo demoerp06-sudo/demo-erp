@@ -3,7 +3,7 @@
 // Used on the Add Question page and when editing a question from a paper.
 
 import { esc, renderMath, figureEl } from "./render.js";
-import { openCropModal } from "./crop-modal.js";
+import { openCropModal, openConvertModal } from "./crop-modal.js";
 import { openDiagramEditor } from "./diagram.js";
 import { uid } from "./store.js";
 import { icon } from "./icons.js";
@@ -29,7 +29,7 @@ export function mountQuestionForm(root, q0, opts = {}) {
       <div class="qf-grid3">
         <label>Question Type <span class="req">*</span><select name="type"><option value="MCQ">1. MCQ Question</option><option value="NUMERICAL">2. Numerical Question</option></select></label>
         <label>Select subject <span class="req">*</span><input name="subject" value="${esc(q.subject)}" placeholder="Mathematics" list="subject-list"></label>
-        <label>Select chapter<input name="chapter" value="${esc(q.chapter)}" placeholder="Triangles"></label>
+        <label>Select chapter<span class="qf-chap"><input name="chapter" value="${esc(q.chapter)}" placeholder="Triangles"><button type="button" class="btn btn-blue qf-convert">Convert</button></span></label>
       </div>
       <div class="qf-grid3">
         <label>Select topic<input name="topic" value="${esc(q.topic || "")}" placeholder="Topic"></label>
@@ -147,6 +147,11 @@ export function mountQuestionForm(root, q0, opts = {}) {
   form.subject.oninput = (e) => (q.subject = e.target.value.trim());
   form.chapter.oninput = (e) => (q.chapter = e.target.value.trim());
   form.type.onchange = (e) => { q.type = e.target.value; redrawFields(); };
+  form.querySelector(".qf-convert").onclick = () => openConvertModal((res) => {
+    q.text = res.data.question;
+    if (res.mode === "question_options" && q.type === "MCQ") res.data.options.forEach((t, i) => (q.options[i].text = t));
+    redrawFields();
+  });
   root.querySelector(".qf-cancel")?.addEventListener("click", () => opts.onCancel());
   root.querySelector(".qf-save").onclick = async () => {
     const msg = root.querySelector(".qf-msg");

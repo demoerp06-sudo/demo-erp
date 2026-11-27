@@ -321,3 +321,12 @@ textarea { border-radius: 14px; }
 .pills button { color: #334155; }
 .toast { top: 76px; }
 @media (max-width: 760px) { main#main { padding: 20px 14px 50px; } .nb-sub { display: none; } }
+
+/* Convert button beside the chapter field + simple convert window */
+.qf-chap { display: flex; gap: 8px; align-items: center; }
+.qf-chap input { flex: 1; min-width: 0; }
+.qf-chap .btn { white-space: nowrap; }
+.cm-simple { max-width: 900px; }
+.cm-simple .cm-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.cm-simple .cm-bottom { margin-top: 8px; }
+.cm-simple .cm-preview-img img { border-radius: 8px; margin-bottom: 8px; }

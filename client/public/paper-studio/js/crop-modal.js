@@ -221,3 +221,67 @@ export function splitOptions(text) {
   }
   return { question: text, options: [] };
 }
+
+/**
+ * Simple "Question & Options Image" window: pick an image, Convert, then send the text
+ * to the question only, or split it into question + 4 options.
+ */
+export function openConvertModal(onResult) {
+  close();
+  const m = el(`
+    <div class="cm-backdrop">
+      <div class="cm cm-simple" role="dialog" aria-label="Question & Options Image">
+        <div class="cm-title">Question &amp; Options Image</div>
+        <div class="cm-bottom">
+          <div class="cm-left">
+            <label class="cm-lab">Converted Text</label>
+            <textarea class="cm-text" rows="7"></textarea>
+            <label class="cm-lab">Select Image <span class="req">*</span></label>
+            <div class="cm-row">
+              <label class="filebox"><b>Choose File</b><span class="fname">No file chosen</span><input type="file" class="cm-file" accept="image/*" hidden></label>
+              <button class="btn btn-blue cm-convert">${icon("refresh", 15)} Convert</button>
+            </div>
+            <div class="cm-status"></div>
+          </div>
+          <div class="cm-right"><div class="cm-preview-img"></div><div class="cm-render"></div></div>
+        </div>
+        <div class="cm-actions">
+          <button class="btn btn-grey" data-a="cancel">Cancel</button>
+          <span class="cm-spacer"></span>
+          <button class="btn btn-green" data-send="question">Question</button>
+          <button class="btn btn-blue" data-send="question_options">Question &amp; Options</button>
+        </div>
+      </div>
+    </div>`);
+  document.body.appendChild(m);
+  state = { m, target: "question", onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null, simple: true, image: null };
+  const text = m.querySelector(".cm-text"), render = m.querySelector(".cm-render"), pv = m.querySelector(".cm-preview-img");
+  text.addEventListener("input", () => renderMath(render, text.value));
+  m.querySelector(".cm-file").onchange = async (e) => {
+    const f = e.target.files[0];
+    m.querySelector(".fname").textContent = f?.name || "No file chosen";
+    if (!f) return;
+    state.image = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+    pv.innerHTML = `<img src="${state.image}" alt="Selected image" style="max-width:100%">`;
+  };
+  m.querySelector(".cm-convert").onclick = async () => {
+    if (!state.image) return status("Select an image first.", "err");
+    const btn = m.querySelector(".cm-convert");
+    btn.disabled = true;
+    status("Reading the image. This can take a minute.");
+    try {
+      const r = await fetch("/api/convert", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ image: state.image, mode: "question_options" }) });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.detail || `Error ${r.status}`);
+      text.value = data.raw;
+      renderMath(render, text.value);
+      status("Done. Check the text, then press a button below.", "ok");
+    } catch (e) { if (state) status(e.message, "err"); }
+    finally { if (state) { btn.disabled = false; btn.innerHTML = `${icon("refresh", 15)} Convert`; } }
+  };
+  m.querySelector('[data-a="cancel"]').onclick = close;
+  m.querySelectorAll("[data-send]").forEach((b) => (b.onclick = () => send(b.dataset.send)));
+  m.addEventListener("click", (e) => { if (e.target === m) close(); });
+  document.addEventListener("keydown", onKey);
+}
