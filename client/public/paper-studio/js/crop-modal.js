@@ -167,7 +167,7 @@ async function convert(mode) {
   btn.disabled = true;
   const t0 = Date.now();
   const tick = setInterval(() => (btn.innerHTML = `${icon("refresh", 15)} Converting… ${Math.round((Date.now() - t0) / 1000)}s`), 500);
-  status("Reading offline. On a laptop this takes about 30-90 seconds.");
+  status("Reading the image… this takes a few seconds.");
   try {
     const r = await fetch("/api/convert", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -294,7 +294,7 @@ export function openConvertPage(onResult, target = "question") {
   const m = el(`
     <div class="cp-backdrop">
       <div class="cp${simple ? " cp-simple" : ""}" role="dialog" aria-label="Question & Options Image">
-        <div class="cp-head"><button class="btn btn-grey cp-back" data-a="cancel" type="button">‹ Back</button><b>${simple ? "Crop &amp; convert · " + label : "Question &amp; Options Image"}</b></div>
+        <div class="cp-head"><b>${simple ? "Crop &amp; convert · " + label : "Question &amp; Options Image"}</b></div>
         <div class="cp-pick">
           <label class="cm-lab">Select Image <span class="req">*</span></label>
           <div class="cm-row">
