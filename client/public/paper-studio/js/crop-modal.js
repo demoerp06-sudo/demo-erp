@@ -170,6 +170,7 @@ async function convert(mode) {
     t.value = data.raw;
     renderMath(state.m.querySelector(".cm-render"), t.value);
     status("Done. Check the text, edit if needed, then press a button below.", "ok");
+    state.afterConvert?.(data.raw);
   } catch (e) {
     if (state) status(e.message, "err");
   } finally {
@@ -223,65 +224,102 @@ export function splitOptions(text) {
 }
 
 /**
- * Simple "Question & Options Image" window: pick an image, Convert, then send the text
- * to the question only, or split it into question + 4 options.
+ * Split converted text into question, 4 options, correct answer (1-4) and solution.
+ * Recognises "Answer: (b)" / "Ans. 2" and "Solution:" lines; the options use splitOptions().
  */
-export function openConvertModal(onResult) {
+export function parseConverted(raw) {
+  let t = String(raw || "").trim(), solution = "", answer = "";
+  const sm = t.match(/(?:^|\n)\s*(?:solution|sol)\s*[.:)\-\u2013]\s*/i);
+  if (sm) { solution = t.slice(sm.index + sm[0].length).trim(); t = t.slice(0, sm.index).trim(); }
+  const ar = /(?:^|\n)[ \t]*(?:correct\s+answer|correct\s+option|answer|ans)[ \t]*[.:)\-\u2013]?[ \t]*\(?[ \t]*([a-d1-4])[ \t]*\)?[ \t]*(?=\n|$)/i;
+  for (const part of ["t", "solution"]) {
+    const src = part === "t" ? t : solution, am = src.match(ar);
+    if (am && !answer) {
+      answer = "abcd".includes(am[1].toLowerCase()) && isNaN(am[1]) ? String("abcd".indexOf(am[1].toLowerCase()) + 1) : am[1];
+      const cut = (src.slice(0, am.index) + src.slice(am.index + am[0].length)).trim();
+      if (part === "t") t = cut; else solution = cut;
+    }
+  }
+  const sp = splitOptions(t);
+  return { question: sp.question, options: [0, 1, 2, 3].map((k) => sp.options[k] || ""), answer, solution };
+}
+
+/**
+ * Full-page "Question & Options Image": pick an image or PDF at the top, the page with a crop box on
+ * one side and the crop on the other, then the converted text split into question, options,
+ * correct answer and solution below. onResult({ mode: "question"|"all", data }).
+ */
+export function openConvertPage(onResult) {
   close();
   const m = el(`
-    <div class="cm-backdrop">
-      <div class="cm cm-simple" role="dialog" aria-label="Question & Options Image">
-        <div class="cm-title">Question &amp; Options Image</div>
-        <div class="cm-bottom">
-          <div class="cm-left">
-            <label class="cm-lab">Converted Text</label>
-            <textarea class="cm-text" rows="7"></textarea>
-            <label class="cm-lab">Select Image <span class="req">*</span></label>
-            <div class="cm-row">
-              <label class="filebox"><b>Choose File</b><span class="fname">No file chosen</span><input type="file" class="cm-file" accept="image/*" hidden></label>
-              <button class="btn btn-blue cm-convert">${icon("refresh", 15)} Convert</button>
-            </div>
-            <div class="cm-status"></div>
+    <div class="cp-backdrop">
+      <div class="cp" role="dialog" aria-label="Question & Options Image">
+        <div class="cp-head"><b>Question &amp; Options Image</b></div>
+        <div class="cp-pick">
+          <label class="cm-lab">Select Image <span class="req">*</span></label>
+          <div class="cm-row">
+            <label class="filebox"><b>Choose File</b><span class="fname">No file chosen</span><input type="file" class="cm-file" accept="image/*,application/pdf" hidden></label>
+            <button class="btn btn-blue cm-convert">${icon("refresh", 15)} Convert</button>
+            <span class="cm-status"></span>
           </div>
-          <div class="cm-right"><div class="cm-preview-img"></div><div class="cm-render"></div></div>
+        </div>
+        <div class="cp-two">
+          <div class="cp-pane">
+            <div class="cm-lab">Page</div>
+            <div class="cm-stage"><div class="cm-hint">Choose an image or PDF above, or paste a screenshot (Ctrl+V).<br>Then drag a box over the question.</div></div>
+            <div class="cm-pdfnav" hidden><button data-a="prev">‹ Page</button><span class="cm-page"></span><button data-a="next">Page ›</button></div>
+          </div>
+          <div class="cp-pane">
+            <div class="cm-lab">Cropped image</div>
+            <div class="cm-preview" hidden></div>
+            <div class="cp-empty">The part you select appears here.</div>
+          </div>
+        </div>
+        <div class="cp-fields">
+          <div class="cp-f cp-wide"><label class="cm-lab">Converted Text</label><textarea class="cm-text" rows="5"></textarea><div class="cm-render" hidden></div><button class="btn btn-sm cp-split" type="button">Split into fields</button></div>
+          <div class="cp-f cp-wide"><label class="cm-lab">Question</label><textarea data-f="question" rows="3"></textarea><div class="qf-render" data-r="question"></div></div>
+          ${[1, 2, 3, 4].map((n) => `<div class="cp-f"><label class="cm-lab">Option ${n}</label><textarea data-f="o${n}" rows="2"></textarea><div class="qf-render" data-r="o${n}"></div></div>`).join("")}
+          <div class="cp-f"><label class="cm-lab">Correct answer</label><select data-f="answer"><option value="">Not set</option>${[1, 2, 3, 4].map((n) => `<option value="${n}">Option ${n}</option>`).join("")}</select></div>
+          <div class="cp-f cp-wide"><label class="cm-lab">Solution</label><textarea data-f="solution" rows="3"></textarea><div class="qf-render" data-r="solution"></div></div>
         </div>
         <div class="cm-actions">
           <button class="btn btn-grey" data-a="cancel">Cancel</button>
           <span class="cm-spacer"></span>
           <button class="btn btn-green" data-send="question">Question</button>
-          <button class="btn btn-blue" data-send="question_options">Question &amp; Options</button>
+          <button class="btn btn-blue" data-send="all">Insert Question, Options, Answer &amp; Solution</button>
         </div>
       </div>
     </div>`);
   document.body.appendChild(m);
-  state = { m, target: "question", onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null, simple: true, image: null };
-  const text = m.querySelector(".cm-text"), render = m.querySelector(".cm-render"), pv = m.querySelector(".cm-preview-img");
-  text.addEventListener("input", () => renderMath(render, text.value));
-  m.querySelector(".cm-file").onchange = async (e) => {
-    const f = e.target.files[0];
-    m.querySelector(".fname").textContent = f?.name || "No file chosen";
-    if (!f) return;
-    state.image = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
-    pv.innerHTML = `<img src="${state.image}" alt="Selected image" style="max-width:100%">`;
+  state = { m, target: "question", onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null };
+  const f = (n) => m.querySelector(`[data-f="${n}"]`), r = (n) => m.querySelector(`[data-r="${n}"]`);
+  const names = ["question", "o1", "o2", "o3", "o4", "solution"];
+  names.forEach((n) => f(n).addEventListener("input", () => renderMath(r(n), f(n).value)));
+  const split = () => {
+    const d = parseConverted(m.querySelector(".cm-text").value);
+    f("question").value = d.question;
+    d.options.forEach((t, k) => (f("o" + (k + 1)).value = t));
+    f("answer").value = d.answer;
+    f("solution").value = d.solution;
+    names.forEach((n) => renderMath(r(n), f(n).value));
   };
-  m.querySelector(".cm-convert").onclick = async () => {
-    if (!state.image) return status("Select an image first.", "err");
-    const btn = m.querySelector(".cm-convert");
-    btn.disabled = true;
-    status("Reading the image. This can take a minute.");
-    try {
-      const r = await fetch("/api/convert", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: state.image, mode: "question_options" }) });
-      const data = await r.json();
-      if (!r.ok) throw new Error(data.detail || `Error ${r.status}`);
-      text.value = data.raw;
-      renderMath(render, text.value);
-      status("Done. Check the text, then press a button below.", "ok");
-    } catch (e) { if (state) status(e.message, "err"); }
-    finally { if (state) { btn.disabled = false; btn.innerHTML = `${icon("refresh", 15)} Convert`; } }
+  state.afterConvert = split;
+  m.querySelector(".cp-split").onclick = split;
+  m.querySelector(".cm-file").onchange = (e) => {
+    m.querySelector(".fname").textContent = e.target.files[0]?.name || "No file chosen";
+    loadFile(e.target.files[0]);
   };
+  m.querySelector(".cm-convert").onclick = () => convert("question_options");
   m.querySelector('[data-a="cancel"]').onclick = close;
-  m.querySelectorAll("[data-send]").forEach((b) => (b.onclick = () => send(b.dataset.send)));
-  m.addEventListener("click", (e) => { if (e.target === m) close(); });
+  m.querySelector('[data-a="prev"]').onclick = () => { if (state.pdf && state.page > 1) { state.page--; showPdf(); } };
+  m.querySelector('[data-a="next"]').onclick = () => { if (state.pdf && state.page < state.pdf.numPages) { state.page++; showPdf(); } };
+  m.querySelectorAll("[data-send]").forEach((b) => (b.onclick = () => {
+    const question = f("question").value.trim();
+    if (!question) return status("Convert an image first, or type the question.", "err");
+    const data = { question, options: [1, 2, 3, 4].map((n) => f("o" + n).value.trim()), answer: f("answer").value, solution: f("solution").value.trim() };
+    onResult({ mode: b.dataset.send, data });
+    close();
+  }));
+  document.addEventListener("paste", onPaste);
   document.addEventListener("keydown", onKey);
 }

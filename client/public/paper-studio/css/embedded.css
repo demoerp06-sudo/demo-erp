@@ -62,16 +62,16 @@ html.embedded .steps { display: flex; flex-wrap: wrap; align-items: center; gap:
 html.embedded .steps a, html.embedded .steps button { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border: 0; border-radius: 12px;
   background: transparent; color: #64748b; font: 700 12px Inter, sans-serif; transform: none; box-shadow: none; transition: color .2s ease, background-color .2s ease, box-shadow .2s ease; }
 html.embedded .steps .ic { width: 14px; height: 14px; color: inherit; }
-html.embedded .steps a:hover, html.embedded .steps button:hover { background: transparent; background-image: none; animation: none; color: #a3161b; transform: none; }
-html.embedded .steps .on, html.embedded .steps .on:hover { background: #fff; color: #a3161b; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+html.embedded .steps a:hover, html.embedded .steps button:hover { color: #a3161b; transform: none; }
+html.embedded .steps .on, html.embedded .steps .on:hover { background-color: #fff; color: #a3161b; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
 
 /* one page scroll only: the frame grows to its content (SIRMV sets its height), so no second scrollbar */
 html.embedded, html.embedded body { overflow: hidden; height: auto; }
 /* big form / list cards: plain white card like the rest of the site, no gold glow or glitter */
 html.embedded .card, html.embedded .qcard { border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
-html.embedded .card:hover { background-image: none; animation: none; border-color: #e2e8f0; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+html.embedded .card:hover { background-image: none; animation: none; border-color: #ecd6d7; box-shadow: 0 0 0 1px rgba(217, 168, 90, .55), 0 12px 26px -14px rgba(217, 168, 90, .55); }
 /* windows and toasts follow the visible part of the page (the frame is as tall as its content) */
-html.embedded .cm-backdrop { position: absolute; inset: auto; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100vh); overflow-y: auto; }
+html.embedded .cm-backdrop, html.embedded .cp-backdrop { position: absolute; inset: auto; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100vh); overflow-y: auto; }
 html.embedded .toast { position: absolute; top: calc(var(--vt, 0px) + 16px); }
 
 /* top-level pages: the SIRMV header above the frame already shows the title and back arrow */
@@ -107,18 +107,18 @@ html.embedded[data-inner="1"] .back-btn:hover { background: #fff; }
 #view { animation: mt-rise .45s cubic-bezier(.22, 1, .36, 1) both; }
 
 /* chips, buttons and clickable rows: gold sweep + glow once on hover */
-.btn:not(:disabled):not(.btn-blue):hover, .chip:hover, .pills button:hover, .t-chip:hover {
+.btn:not(:disabled):not(.btn-blue):hover, .chip:hover, .pills button:hover, .t-chip:hover, html.embedded .steps a:not(.on):hover, html.embedded .steps button:not(.on):hover, html.embedded .rail-tile:not(.on):hover {
   background-image: linear-gradient(110deg, transparent 30%, rgba(230, 190, 110, .34) 50%, transparent 70%);
   background-size: 260% 100%; background-repeat: no-repeat;
   animation: mt-gold-glow 1.1s ease-out 1 forwards, mt-gold-sweep 1.1s ease-out 1 forwards;
   transform: none;
 }
 /* blocks: lift, gold shadow pulse and glitter */
-.row-card:hover, .qcard:hover {
+.row-card:hover, .qcard:hover, .t-item:hover {
   background-image: linear-gradient(110deg, transparent 35%, rgba(240, 205, 140, .22) 50%, transparent 65%); background-repeat: no-repeat;
   animation: mt-shadow-pulse 1.2s ease-out 1 forwards, mt-glitter-drift 1.8s ease-out 1 forwards; border-color: #ecd6d7;
 }
-.row-card:hover, .qcard:hover { transform: translateY(-4px); }
+.row-card:hover, .qcard:hover, .t-item:hover { transform: translateY(-4px); }
 @media (prefers-reduced-motion: reduce) { #view { animation: none; } .btn:hover, .chip:hover, .row-card:hover, .qcard:hover { animation: none; } }
 
 /* dropdowns: themed closed state + the same popup menu */

@@ -3,7 +3,7 @@
 // Used on the Add Question page and when editing a question from a paper.
 
 import { esc, renderMath, figureEl } from "./render.js";
-import { openCropModal, openConvertModal } from "./crop-modal.js";
+import { openCropModal, openConvertPage } from "./crop-modal.js";
 import { openDiagramEditor } from "./diagram.js";
 import { uid } from "./store.js";
 import { icon } from "./icons.js";
@@ -147,9 +147,19 @@ export function mountQuestionForm(root, q0, opts = {}) {
   form.subject.oninput = (e) => (q.subject = e.target.value.trim());
   form.chapter.oninput = (e) => (q.chapter = e.target.value.trim());
   form.type.onchange = (e) => { q.type = e.target.value; redrawFields(); };
-  form.querySelector(".qf-convert").onclick = () => openConvertModal((res) => {
-    q.text = res.data.question;
-    if (res.mode === "question_options" && q.type === "MCQ") res.data.options.forEach((t, i) => (q.options[i].text = t));
+  form.querySelector(".qf-convert").onclick = () => openConvertPage((res) => {
+    const d = res.data;
+    q.text = d.question;
+    if (res.mode === "all") {
+      if (q.type === "MCQ") {
+        d.options.forEach((t, i) => (q.options[i].text = t));
+        if (d.answer) q.answer = [+d.answer - 1];
+      }
+      q.solution = d.solution;
+      const slot = form.querySelector('[data-slot="solution"]');
+      slot.innerHTML = "";
+      field(slot, "Solution", () => q.solution, (v) => (q.solution = v), () => q.solutionImages, "solution");
+    }
     redrawFields();
   });
   root.querySelector(".qf-cancel")?.addEventListener("click", () => opts.onCancel());

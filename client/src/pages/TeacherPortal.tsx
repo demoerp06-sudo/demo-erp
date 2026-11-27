@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brandCampus } from '../context/BrandContext';
 import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -88,7 +89,7 @@ export const TeacherPortal: React.FC = () => {
             </div>
             <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
               Emp ID: <span className="font-mono text-slate-800 font-bold">{profile?.employee_id || 'EMP-PHY-002'}</span> •{' '}
-              {profile?.department_name || 'Physics'} • {profile?.branch_name || 'SIRMV Campus'}
+              {profile?.department_name || 'Physics'} • {profile?.branch_name || brandCampus()}
             </p>
           </div>
         </div>

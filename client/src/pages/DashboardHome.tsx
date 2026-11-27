@@ -38,7 +38,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
                     account's real assigned branch, per request — swap this
                     back to the plain currentBranch?.name line below once
                     the proper multi-campus display is sorted out. */}
-                • SIRMV Campus
+                • {brand.campusName}
               </span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-white font-heading tracking-tight">
