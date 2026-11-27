@@ -1,6 +1,5 @@
 import React from 'react';
 import { brandName } from '../../context/BrandContext';
-import { brandName } from '../../context/BrandContext';
 import { MathRenderer } from './MathRenderer';
 
 export interface ProcessedQuestion {
