@@ -326,8 +326,9 @@ textarea { border-radius: 14px; }
 .qf-chap { display: flex; gap: 8px; align-items: center; }
 .qf-chap input { flex: 1; min-width: 0; }
 .qf-chap .btn { white-space: nowrap; }
-.cp-backdrop { position: fixed; inset: 0; z-index: 50; background: #f8fafc; overflow-y: auto; }
-.cp { max-width: 1240px; margin: 0 auto; padding: 22px 24px 28px; }
+.cp-backdrop { position: static; background: transparent; }
+html.cp-open #view, html.cp-open #tabs, html.cp-open .page-head { display: none !important; }
+.cp { max-width: 1240px; margin: 0 auto; padding: 4px 0 28px; }
 .cp-head b { font: 700 20px Poppins, Inter, sans-serif; color: #2b1a1a; }
 .cp-pick { margin: 14px 0; padding: 14px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
 .cp-pick .cm-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
@@ -351,4 +352,4 @@ textarea { border-radius: 14px; }
 html { scroll-behavior: smooth; }
 * { scrollbar-width: none; -ms-overflow-style: none; }
 *::-webkit-scrollbar { display: none; width: 0; height: 0; }
-.cp-backdrop, .cm-backdrop { scroll-behavior: smooth; overscroll-behavior: contain; }
+.cm-backdrop { scroll-behavior: smooth; overscroll-behavior: contain; }

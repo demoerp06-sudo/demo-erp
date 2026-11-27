@@ -83,8 +83,12 @@ function onPaste(e) {
 function onKey(e) { if (e.key === "Escape") close(); }
 
 export function close() {
-  if (popHandler) { window.removeEventListener("popstate", popHandler); popHandler = null; }
   if (!state) return;
+  if (state.m.classList.contains("cp-backdrop")) {
+    document.documentElement.classList.remove("cp-open");
+    try { window.parent.__psInnerClose = null; } catch (e) { /* none */ }
+    if (saved !== null) { const y = saved; saved = null; requestAnimationFrame(() => scrollNow(y)); }
+  }
   state.cropper?.destroy();
   state.m.remove();
   document.removeEventListener("paste", onPaste);
@@ -257,9 +261,26 @@ export function parseConverted(raw) {
  * correct answer and solution below. onResult({ mode: "question"|"all", data }).
  */
 const drafts = {};           // what was typed on the convert page, kept when you go back
-let popHandler = null;
+let saved = null;          // where the page was scrolled before the convert page opened
 
-function leave() { if (history.state && history.state.cp) history.back(); else close(); }
+// the element that scrolls the whole screen (SIRMV's main area when embedded, else the window)
+function scroller() {
+  try {
+    let n = window.frameElement && window.frameElement.parentElement;
+    while (n && n !== window.parent.document.body) {
+      const o = window.parent.getComputedStyle(n).overflowY;
+      if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+      n = n.parentElement;
+    }
+  } catch (e) { /* none */ }
+  return null;
+}
+function scrollNow(top) {
+  const sc = scroller();
+  if (sc) sc.scrollTo({ top, behavior: "instant" }); else window.scrollTo({ top, behavior: "instant" });
+}
+function scrollPos() { const sc = scroller(); return sc ? sc.scrollTop : window.scrollY; }
+function leave() { close(); }
 
 export function openConvertPage(onResult, target = "question") {
   close();
@@ -308,7 +329,11 @@ export function openConvertPage(onResult, target = "question") {
         </div>
       </div>
     </div>`);
-  document.body.appendChild(m);
+  // opens in place of the form (not as a layer on top), so the whole screen scrolls as one page
+  saved = scrollPos();
+  document.documentElement.classList.add("cp-open");
+  (document.getElementById("main") || document.body).appendChild(m);
+  try { const fe = window.frameElement; if (fe) { const t = fe.getBoundingClientRect().top; if (t < 0) scrollNow(scrollPos() + t - 90); } else window.scrollTo(0, 0); } catch (e) { /* none */ }
   state = { m, target, onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null };
   const f = (n) => m.querySelector(`[data-f="${n}"]`), r = (n) => m.querySelector(`[data-r="${n}"]`);
   const names = ["question", "o1", "o2", "o3", "o4", "solution"];
@@ -331,10 +356,8 @@ export function openConvertPage(onResult, target = "question") {
     names.forEach((n) => renderMath(r(n), f(n).value));
   }
   const keep = () => { drafts[target] = { raw: raw.value, f: Object.fromEntries([...names, "answer"].map((n) => [n, f(n).value])) }; };
-  // the browser's Back button returns to the form too
-  history.pushState({ cp: 1 }, "", location.href);
-  popHandler = () => { keep(); close(); };
-  window.addEventListener("popstate", popHandler);
+  // the page header's back arrow closes this page and returns to the tab that was open
+  try { window.parent.__psInnerClose = () => { keep(); close(); }; } catch (e) { /* none */ }
   m.querySelector(".cp-split").onclick = split;
   m.querySelector(".cm-file").onchange = (e) => {
     m.querySelector(".fname").textContent = e.target.files[0]?.name || "No file chosen";
@@ -349,7 +372,7 @@ export function openConvertPage(onResult, target = "question") {
     if (mode === "image") {
       const image = cropUrl();
       if (!image) return status("Drag a box over the part you want first.", "err");
-      drafts[target] = null; onResult({ kind: "image", image }); popHandler = null; return leaveAfter();
+      drafts[target] = null; onResult({ kind: "image", image }); return leaveAfter();
     }
     if (simple) {
       const t = raw.value.trim();
@@ -361,7 +384,7 @@ export function openConvertPage(onResult, target = "question") {
     const data = { question, options: [1, 2, 3, 4].map((n) => f("o" + n).value.trim()), answer: f("answer").value, solution: f("solution").value.trim() };
     drafts[target] = null; onResult({ kind: "text", mode, data }); leaveAfter();
   }));
-  function leaveAfter() { window.removeEventListener("popstate", popHandler); popHandler = null; const had = history.state && history.state.cp; close(); if (had) history.back(); }
+  function leaveAfter() { close(); }
   document.addEventListener("paste", onPaste);
   document.addEventListener("keydown", onKey);
 }

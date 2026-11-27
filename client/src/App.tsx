@@ -586,7 +586,7 @@ export function App() {
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
                 <button
-                  onClick={() => setActiveTab('dashboard-home')}
+                  onClick={() => { const close = (window as unknown as { __psInnerClose?: (() => void) | null }).__psInnerClose; if (close) close(); else setActiveTab('dashboard-home'); }}
                   className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
                   title="Back to Dashboard"
                 >

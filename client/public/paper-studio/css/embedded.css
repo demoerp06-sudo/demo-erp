@@ -71,7 +71,7 @@ html.embedded, html.embedded body { overflow: hidden; height: auto; }
 html.embedded .card, html.embedded .qcard { border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
 html.embedded .card:hover { background-image: none; animation: none; border-color: #ecd6d7; box-shadow: 0 0 0 1px rgba(217, 168, 90, .55), 0 12px 26px -14px rgba(217, 168, 90, .55); }
 /* windows and toasts follow the visible part of the page (the frame is as tall as its content) */
-html.embedded .cm-backdrop, html.embedded .cp-backdrop { position: absolute; inset: auto; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100vh); overflow-y: auto; }
+html.embedded .cm-backdrop { position: absolute; inset: auto; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100vh); overflow-y: auto; }
 html.embedded .toast { position: absolute; top: calc(var(--vt, 0px) + 16px); }
 
 /* top-level pages: the SIRMV header above the frame already shows the title and back arrow */
