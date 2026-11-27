@@ -6,6 +6,7 @@
 
 import { renderMath } from "./render.js";
 import { icon } from "./icons.js";
+import { need } from "./lazy.js";
 
 let state = null;
 
@@ -82,6 +83,7 @@ function onPaste(e) {
 function onKey(e) { if (e.key === "Escape") close(); }
 
 export function close() {
+  if (popHandler) { window.removeEventListener("popstate", popHandler); popHandler = null; }
   if (!state) return;
   state.cropper?.destroy();
   state.m.remove();
@@ -100,6 +102,9 @@ async function loadFile(file) {
   if (!file) return;
   status("");
   if (file.type === "application/pdf") {
+    status("Loading the PDF reader…");
+    await need.pdf();
+    status("");
     state.pdf = await window.pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     state.page = 1;
     state.m.querySelector(".cm-pdfnav").hidden = false;
@@ -121,7 +126,9 @@ async function showPdf() {
   showImage(c.toDataURL("image/png"));
 }
 
-function showImage(src) {
+async function showImage(src) {
+  await need.cropper();
+  if (!state) return;
   state.cropper?.destroy();
   const stage = state.m.querySelector(".cm-stage");
   stage.innerHTML = `<img alt="Page">`;
@@ -249,12 +256,24 @@ export function parseConverted(raw) {
  * one side and the crop on the other, then the converted text split into question, options,
  * correct answer and solution below. onResult({ mode: "question"|"all", data }).
  */
-export function openConvertPage(onResult) {
+const drafts = {};           // what was typed on the convert page, kept when you go back
+let popHandler = null;
+
+function leave() { if (history.state && history.state.cp) history.back(); else close(); }
+
+export function openConvertPage(onResult, target = "question") {
   close();
+  const simple = target !== "question";
+  const label = { question: "Question", option: "Option", solution: "Solution" }[target];
+  const BTN = {
+    question: `<button class="btn btn-green" data-send="question">Question</button><button class="btn btn-blue" data-send="all">Insert Question, Options, Answer &amp; Solution</button>`,
+    option: `<button class="btn btn-blue" data-send="image">Option Image</button><button class="btn btn-blue" data-send="text">Option</button>`,
+    solution: `<button class="btn btn-blue" data-send="image">Solution Image</button><button class="btn btn-blue" data-send="solution">Solution</button>`,
+  }[target];
   const m = el(`
     <div class="cp-backdrop">
-      <div class="cp" role="dialog" aria-label="Question & Options Image">
-        <div class="cp-head"><b>Question &amp; Options Image</b></div>
+      <div class="cp${simple ? " cp-simple" : ""}" role="dialog" aria-label="Question & Options Image">
+        <div class="cp-head"><button class="btn btn-grey cp-back" data-a="cancel" type="button">‹ Back</button><b>${simple ? "Crop &amp; convert · " + label : "Question &amp; Options Image"}</b></div>
         <div class="cp-pick">
           <label class="cm-lab">Select Image <span class="req">*</span></label>
           <div class="cm-row">
@@ -266,7 +285,7 @@ export function openConvertPage(onResult) {
         <div class="cp-two">
           <div class="cp-pane">
             <div class="cm-lab">Page</div>
-            <div class="cm-stage"><div class="cm-hint">Choose an image or PDF above, or paste a screenshot (Ctrl+V).<br>Then drag a box over the question.</div></div>
+            <div class="cm-stage"><div class="cm-hint">Choose an image or PDF above, or paste a screenshot (Ctrl+V).<br>Then drag a box over the part you want.</div></div>
             <div class="cm-pdfnav" hidden><button data-a="prev">‹ Page</button><span class="cm-page"></span><button data-a="next">Page ›</button></div>
           </div>
           <div class="cp-pane">
@@ -285,18 +304,18 @@ export function openConvertPage(onResult) {
         <div class="cm-actions">
           <button class="btn btn-grey" data-a="cancel">Cancel</button>
           <span class="cm-spacer"></span>
-          <button class="btn btn-green" data-send="question">Question</button>
-          <button class="btn btn-blue" data-send="all">Insert Question, Options, Answer &amp; Solution</button>
+          ${BTN}
         </div>
       </div>
     </div>`);
   document.body.appendChild(m);
-  state = { m, target: "question", onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null };
+  state = { m, target, onResult, cropper: null, pdf: null, page: 1, lastMode: null, raw: null };
   const f = (n) => m.querySelector(`[data-f="${n}"]`), r = (n) => m.querySelector(`[data-r="${n}"]`);
   const names = ["question", "o1", "o2", "o3", "o4", "solution"];
+  const raw = m.querySelector(".cm-text");
   names.forEach((n) => f(n).addEventListener("input", () => renderMath(r(n), f(n).value)));
   const split = () => {
-    const d = parseConverted(m.querySelector(".cm-text").value);
+    const d = parseConverted(raw.value);
     f("question").value = d.question;
     d.options.forEach((t, k) => (f("o" + (k + 1)).value = t));
     f("answer").value = d.answer;
@@ -304,22 +323,45 @@ export function openConvertPage(onResult) {
     names.forEach((n) => renderMath(r(n), f(n).value));
   };
   state.afterConvert = split;
+  // text typed here is kept if you go back and open the page again
+  const draft = drafts[target];
+  if (draft) {
+    raw.value = draft.raw;
+    [...names, "answer"].forEach((n) => (f(n).value = draft.f[n] || ""));
+    names.forEach((n) => renderMath(r(n), f(n).value));
+  }
+  const keep = () => { drafts[target] = { raw: raw.value, f: Object.fromEntries([...names, "answer"].map((n) => [n, f(n).value])) }; };
+  // the browser's Back button returns to the form too
+  history.pushState({ cp: 1 }, "", location.href);
+  popHandler = () => { keep(); close(); };
+  window.addEventListener("popstate", popHandler);
   m.querySelector(".cp-split").onclick = split;
   m.querySelector(".cm-file").onchange = (e) => {
     m.querySelector(".fname").textContent = e.target.files[0]?.name || "No file chosen";
     loadFile(e.target.files[0]);
   };
   m.querySelector(".cm-convert").onclick = () => convert("question_options");
-  m.querySelector('[data-a="cancel"]').onclick = close;
+  m.querySelectorAll('[data-a="cancel"]').forEach((b) => (b.onclick = () => { keep(); leave(); }));
   m.querySelector('[data-a="prev"]').onclick = () => { if (state.pdf && state.page > 1) { state.page--; showPdf(); } };
   m.querySelector('[data-a="next"]').onclick = () => { if (state.pdf && state.page < state.pdf.numPages) { state.page++; showPdf(); } };
   m.querySelectorAll("[data-send]").forEach((b) => (b.onclick = () => {
+    const mode = b.dataset.send;
+    if (mode === "image") {
+      const image = cropUrl();
+      if (!image) return status("Drag a box over the part you want first.", "err");
+      drafts[target] = null; onResult({ kind: "image", image }); popHandler = null; return leaveAfter();
+    }
+    if (simple) {
+      const t = raw.value.trim();
+      if (!t) return status("Convert an image first, or type the text.", "err");
+      drafts[target] = null; onResult({ kind: "text", mode, data: mode === "solution" ? { solution: t } : { text: t } }); return leaveAfter();
+    }
     const question = f("question").value.trim();
     if (!question) return status("Convert an image first, or type the question.", "err");
     const data = { question, options: [1, 2, 3, 4].map((n) => f("o" + n).value.trim()), answer: f("answer").value, solution: f("solution").value.trim() };
-    onResult({ mode: b.dataset.send, data });
-    close();
+    drafts[target] = null; onResult({ kind: "text", mode, data }); leaveAfter();
   }));
+  function leaveAfter() { window.removeEventListener("popstate", popHandler); popHandler = null; const had = history.state && history.state.cp; close(); if (had) history.back(); }
   document.addEventListener("paste", onPaste);
   document.addEventListener("keydown", onKey);
 }

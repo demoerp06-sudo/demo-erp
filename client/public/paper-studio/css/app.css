@@ -343,3 +343,12 @@ textarea { border-radius: 14px; }
 .cp-wide { grid-column: 1 / -1; }
 .cp .cm-actions { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 860px) { .cp-two, .cp-fields { grid-template-columns: 1fr; } }
+
+.cp-head { display: flex; align-items: center; gap: 14px; }
+.cp-simple .cp-f:not(:first-child) { display: none; }
+.cp-simple .cp-split { display: none; }
+/* no scrollbars anywhere in Paper Studio; scrolling is smooth like the rest of SIRMV */
+html { scroll-behavior: smooth; }
+* { scrollbar-width: none; -ms-overflow-style: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.cp-backdrop, .cm-backdrop { scroll-behavior: smooth; overscroll-behavior: contain; }

@@ -1,4 +1,5 @@
 // Answer key of all sets on ONE page, in the spreadsheet look of the reference sheet:
+import { need } from "./lazy.js";
 // per set, rows of "Q. NO" / "KEY" with N question columns, all sets stacked, scaled to fit.
 // Also exports the same layout as a real .xlsx (ExcelJS).
 
@@ -59,6 +60,7 @@ export function fitKeySheet(page) {
 }
 
 export async function downloadKeyXlsx(paper, questions, letters = LETTERS) {
+  await need.excel();
   const ExcelJS = window.ExcelJS;
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Answer keys", {

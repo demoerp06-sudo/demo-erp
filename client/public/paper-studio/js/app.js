@@ -3,6 +3,8 @@
 import * as store from "./store.js";
 import { esc, renderMath, LETTERS, optionLabel, figureEl } from "./render.js";
 import { mountQuestionForm, blankQuestion } from "./question-form.js";
+import { need } from "./lazy.js";
+need.warm();
 import { buildPages, blankPage } from "./paper.js";
 import { keySheetPage, fitKeySheet, downloadKeyXlsx } from "./keysheet.js";
 import { generateSets, syncSets, reshuffleSet, swapInSet, moveInSet, keyText, setAnswerFromSet, positionsOf } from "./shuffle.js";

@@ -29,6 +29,24 @@ self.addEventListener('fetch', (event: FetchEvent) => {
   );
 });
 
+// Paper Studio's own files and its libraries/fonts: served from cache at once, refreshed quietly in the background.
+self.addEventListener('fetch', (event: FetchEvent) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  const mine = url.origin === self.location.origin && url.pathname.startsWith('/paper-studio/');
+  const libs = url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  if (!mine && !libs) return;
+  event.respondWith(
+    caches.open('sirmv-paper-studio-v1').then((c) =>
+      c.match(req).then((hit) => {
+        const net = fetch(req).then((res) => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit as Response);
+        return hit || net;
+      })
+    )
+  );
+});
+
 // Maps a notification's `data.type` to the existing in-app tab that should
 // open when it's tapped — reusing App.tsx's real tab ids, not new pages.
 const TYPE_TO_TAB: Record<string, string> = {
