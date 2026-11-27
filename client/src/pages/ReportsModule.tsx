@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brandName } from '../context/BrandContext';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -153,7 +154,7 @@ export const ReportsModule: React.FC = () => {
             </div>
 
             <span className="text-xs text-slate-500 font-medium">
-              SIR MV PU College • 2026-27 Academic Session
+              {brandName()} • 2026-27 Academic Session
             </span>
           </div>
 

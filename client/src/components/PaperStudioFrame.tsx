@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 // same API address the rest of SIRMV uses (a separate backend in production, /api in development)
 const API = import.meta.env.VITE_API_URL
@@ -7,17 +7,25 @@ const API = import.meta.env.VITE_API_URL
 
 /** Paper Studio (questions, tests, 8-set papers) running inside SIRMV. Same origin, so it uses the SIRMV login. */
 export function PaperStudioFrame({ onBack, mode = 'questions', offset = 96 }: { onBack?: () => void; mode?: 'questions' | 'tests'; offset?: number }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [h, setH] = useState(0);
   useEffect(() => {
-    const h = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.type === 'ps-dashboard') onBack?.(); };
+    const h = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      if (e.data?.type === 'ps-dashboard') onBack?.();
+      if (e.data?.type === 'ps-height' && e.source === ref.current?.contentWindow) setH(Math.max(300, Number(e.data.h) || 0));
+    };
     window.addEventListener('message', h);
     return () => window.removeEventListener('message', h);
   }, [onBack]);
   return (
     <iframe
+      ref={ref}
+      scrolling="no"
       title="Paper Studio"
       src={`/paper-studio/index.html?api=${encodeURIComponent(API)}&mode=${mode}`}
       className="w-full block"
-      style={{ height: `calc(100vh - ${offset}px)`, minHeight: 600, border: 0, background: 'transparent' }}
+      style={{ height: h || `calc(100vh - ${offset}px)`, minHeight: h ? 300 : 600, border: 0, background: 'transparent' }}
     />
   );
 }

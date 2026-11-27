@@ -1,4 +1,5 @@
 import React from 'react';
+import { brandName } from '../../context/BrandContext';
 
 interface PrintableOMRSheetProps {
   examTitle?: string;
@@ -67,7 +68,7 @@ export const PrintableOMRSheet: React.FC<PrintableOMRSheetProps> = ({
 
             <div className="text-center">
               <h1 className="text-base font-black tracking-wider uppercase">
-                SIR M. VISVESVARAYA PU COLLEGE
+                {brandName().toUpperCase()}
               </h1>
               <p className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide">
                 SHIVAMOGGA CAMPUS • OMR EVALUATION ASSESSMENT SHEET

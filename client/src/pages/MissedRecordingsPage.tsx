@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { brandName } from '../context/BrandContext';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -159,7 +160,7 @@ export const MissedRecordingsPage: React.FC = () => {
             </div>
 
             <div className="p-4 bg-slate-950 flex items-center justify-between text-xs text-slate-500">
-              <span>SIR MV PU College Lecture Stream</span>
+              <span>{brandName()} Lecture Stream</span>
               <a
                 href={activeVideoUrl}
                 target="_blank"

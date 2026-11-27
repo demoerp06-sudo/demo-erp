@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getRoleNavigation } from '../utils/rbac';
 import { ArrowRight } from 'lucide-react';
 import { ModuleIcon } from '../components/ModuleIcon';
+import { useBrand } from '../context/BrandContext';
 
 interface DashboardHomeProps {
   onNavigateTab: (tab: string) => void;
@@ -11,6 +12,7 @@ interface DashboardHomeProps {
 
 export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) => {
   const { user } = useAuth();
+  const { brand } = useBrand();
   const { menuItems, otherTools, roleTitle, roleSubtitle } = getRoleNavigation(user?.role);
 
   // Exclude dashboard itself from the tile grid
@@ -44,7 +46,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
             </h1>
             <p className="text-sm font-medium text-white/85">{roleTitle}</p>
             <p className="text-xs text-white/65 max-w-2xl leading-relaxed">
-              {roleSubtitle}
+              {roleSubtitle.replace('SIR MV PU College - SIRMV Campus', `${brand.collegeName} - ${brand.campusName}`).replace('SIR MV PU College', brand.collegeName)}
             </p>
           </div>
 

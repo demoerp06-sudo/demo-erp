@@ -1,5 +1,6 @@
 import React from 'react';
 import { brandName } from '../../context/BrandContext';
+import { brandName } from '../../context/BrandContext';
 import { MathRenderer } from './MathRenderer';
 
 export interface ProcessedQuestion {
@@ -137,7 +138,7 @@ export const PrintableQuestionPaper: React.FC<PrintableQuestionPaperProps> = ({
           </div>
 
           <h1 className="text-lg sm:text-xl font-bold font-sans tracking-wide text-slate-950 uppercase">
-            {paperSet.institutionName || 'SIR M. VISVESVARAYA PU COLLEGE'}
+            {paperSet.institutionName || brandName().toUpperCase()}
           </h1>
           <p className="text-[11px] font-sans text-slate-600 uppercase tracking-wider font-semibold">
             SHIVAMOGGA CAMPUS • DEPARTMENT OF PRE-UNIVERSITY & COMPETITIVE EXAMINATIONS
@@ -276,7 +277,7 @@ export const PrintableMasterAnswerKey: React.FC<{
   return (
     <div className="printable-master-key bg-white text-slate-900 font-sans p-6 max-w-[210mm] mx-auto border border-slate-200 print:border-none print:p-0">
       <div className="text-center border-b-2 border-slate-900 pb-3 mb-4">
-        <h1 className="text-lg font-bold uppercase">SIR M. VISVESVARAYA PU COLLEGE - SHIVAMOGGA</h1>
+        <h1 className="text-lg font-bold uppercase">{brandName().toUpperCase()}</h1>
         <h2 className="text-sm font-semibold uppercase text-slate-700">{title}</h2>
         <div className="mt-1 inline-block bg-slate-900 text-white font-bold px-3 py-0.5 rounded text-xs tracking-wider uppercase">
           MASTER CROSS-SET ANSWER KEY MATRIX (SETS P, Q, R, S)
@@ -332,7 +333,7 @@ export const PrintableSolutionBooklet: React.FC<{
   return (
     <div className="printable-solutions bg-white text-slate-900 font-serif p-6 max-w-[210mm] mx-auto border border-slate-200 print:border-none print:p-0">
       <div className="text-center border-b-2 border-slate-900 pb-3 mb-4">
-        <h1 className="text-lg font-bold font-sans uppercase">SIR M. VISVESVARAYA PU COLLEGE</h1>
+        <h1 className="text-lg font-bold font-sans uppercase">{brandName().toUpperCase()}</h1>
         <h2 className="text-sm font-semibold font-sans uppercase text-slate-700">{paperSet.title}</h2>
         <div className="mt-1 inline-block bg-slate-900 text-white font-sans font-bold px-3 py-0.5 rounded text-xs tracking-wider uppercase">
           DETAILED SOLUTIONS & HINTS — SET {paperSet.setCode}
