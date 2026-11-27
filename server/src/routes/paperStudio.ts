@@ -57,6 +57,11 @@ const mathpixKey = () => {
   const id = (process.env.MATHPIX_APP_ID || '').trim(), key = (process.env.MATHPIX_APP_KEY || '').trim();
   return id && key ? { id, key } : null;
 };
+/** Which of the two keys the running server can see (names only, never the values) - to find a wrong project or a missed redeploy. */
+const keyReport = () => {
+  const miss = ['MATHPIX_APP_ID', 'MATHPIX_APP_KEY'].filter((n) => !(process.env[n] || '').trim());
+  return `Not set on this server: ${miss.join(', ')}. Server: ${process.env.VERCEL_ENV || 'local'}${process.env.VERCEL_URL ? ' (' + process.env.VERCEL_URL + ')' : ''}.`;
+};
 const limitUsd = () => Number(process.env.MATHPIX_MONTHLY_LIMIT_USD || 20);
 const monthKey = () => new Date().toISOString().slice(0, 7);
 
@@ -92,7 +97,7 @@ paperStudioRouter.get('/ocr-status', async (_req, res) => {
       return res.json({ loaded: true, engine: 'Mathpix', images_this_month: n, spent_usd: +(n * COST_PER_IMAGE).toFixed(3), limit_usd: limitUsd() });
     } catch { return res.json({ loaded: true, engine: 'Mathpix' }); }
   }
-  if (!OCR()) return res.json({ loaded: false, error: 'The OCR reader is not connected (set MATHPIX_APP_ID and MATHPIX_APP_KEY).' });
+  if (!OCR()) return res.json({ loaded: false, error: 'The OCR reader is not connected. ' + keyReport() });
   try {
     const r = await fetch(OCR() + '/api/ocr/status', { headers: ocrHeaders(), signal: AbortSignal.timeout(8000) });
     res.json(await r.json());
@@ -102,7 +107,7 @@ paperStudioRouter.get('/ocr-status', async (_req, res) => {
 paperStudioRouter.post('/convert', async (req, res) => {
   const cred = mathpixKey();
   if (!cred) {
-    if (!OCR()) return res.status(503).json({ detail: 'The OCR reader is not connected. Ask the admin to set MATHPIX_APP_ID and MATHPIX_APP_KEY.' });
+    if (!OCR()) return res.status(503).json({ detail: 'The OCR reader is not connected. Ask the admin to set MATHPIX_APP_ID and MATHPIX_APP_KEY. ' + keyReport() });
     try {
       const r = await fetch(OCR() + '/api/convert', { method: 'POST', headers: ocrHeaders(), body: JSON.stringify(req.body), signal: AbortSignal.timeout(240000) });
       return res.status(r.status).json(await r.json().catch(() => ({ detail: 'Bad answer from the OCR reader.' })));
