@@ -15,35 +15,35 @@ interface PoolConfigMap {
 
 const dbConfigs: PoolConfigMap = {
   MATH_11: {
-    url: process.env.DB_MATH_11_URL || 'postgresql://postgres.lhnwhbhnexxifuuqnzho:SubClass11Maths@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_MATH_11_URL,
     name: 'Mathematics Class 11'
   },
   MATH_12: {
-    url: process.env.DB_MATH_12_URL || 'postgresql://postgres.lukbqotnuxoznnrsdqvz:SubClass12Maths@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_MATH_12_URL,
     name: 'Mathematics Class 12'
   },
   CHEM_11: {
-    url: process.env.DB_CHEM_11_URL || 'postgresql://postgres.tloqcflffxrrlbxyphtb:SubClass11Chemistry@aws-0-ap-northeast-1.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_CHEM_11_URL,
     name: 'Chemistry Class 11'
   },
   CHEM_12: {
-    url: process.env.DB_CHEM_12_URL || 'postgresql://postgres.dptruxcqfapmcmbxyobx:SubClass12Chemistry@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_CHEM_12_URL,
     name: 'Chemistry Class 12'
   },
   BIO_11: {
-    url: process.env.DB_BIO_11_URL || 'postgresql://postgres.tcoaxdpzvzssnkclpvkt:SubClass11Biology@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_BIO_11_URL,
     name: 'Biology Class 11'
   },
   BIO_12: {
-    url: process.env.DB_BIO_12_URL || 'postgresql://postgres.zxxvxddkncoluvidbtpf:SubClass12Biology@aws-0-ap-southeast-2.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_BIO_12_URL,
     name: 'Biology Class 12'
   },
   PHY_11: {
-    url: process.env.DB_PHY_11_URL || 'postgresql://postgres.pfnlbyjsjxttdachegne:SubClass11Physics@aws-0-ap-northeast-2.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_PHY_11_URL,
     name: 'Physics Class 11'
   },
   PHY_12: {
-    url: process.env.DB_PHY_12_URL || 'postgresql://postgres.fnbgbtvnqmccpvgpphua:SubClass12Physics@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres',
+    url: process.env.DB_PHY_12_URL,
     name: 'Physics Class 12'
   }
 };
