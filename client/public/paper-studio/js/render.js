@@ -72,9 +72,16 @@ export function renderMath(el, text) {
     .join("");
   if (window.renderMathInElement) {
     window.renderMathInElement(el, { delimiters: DELIMS, throwOnError: false, strict: "ignore" });
+  } else {
+    waiting.add(el);                       // maths library still downloading: render when it arrives
   }
   return el;
 }
+const waiting = new Set();
+window.addEventListener("katex-ready", () => {
+  waiting.forEach((el) => { if (el.isConnected) window.renderMathInElement(el, { delimiters: DELIMS, throwOnError: false, strict: "ignore" }); });
+  waiting.clear();
+});
 
 export function mathHTML(text) {
   const d = document.createElement("span");

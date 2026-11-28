@@ -95,7 +95,10 @@ let dbState = { key: "", chapter: "", search: "", offset: 0, picked: new Map() }
 async function viewDb() {
   shell("Questions", { label: "Back to Question Bank", href: "#bank" }, questionTabs("db"));
   let sources = [];
-  try { sources = await (await fetch("/api/db/sources")).json(); } catch { /* server offline */ }
+  // the list of databases hardly ever changes: show the page from the last copy at once, refresh it in the background
+  try { sources = JSON.parse(localStorage.getItem("ps:sources") || "[]"); } catch { /* none */ }
+  const fresh = fetch("/api/db/sources").then((r) => r.json()).then((d) => { try { localStorage.setItem("ps:sources", JSON.stringify(d)); } catch { /* full */ } return d; });
+  if (!sources.length) { try { sources = await fresh; } catch { /* server offline */ } } else fresh.catch(() => {});
   const ok = sources.filter((s) => s.configured);
   if (!dbState.key && ok.length) dbState.key = ok[0].key;
   view.innerHTML = `
@@ -128,13 +131,11 @@ async function viewDb() {
   async function loadChapters() {
     const sel = $(".db-chapter");
     sel.innerHTML = `<option value="">All chapters</option>`;
-    status("Loading chapters…");
     const r = await fetch(`/api/db/${dbState.key}/chapters`);
     const data = await r.json();
     if (!r.ok) return status(data.detail || "Couldn't load chapters.", true), false;
     sel.innerHTML += data.map((c) => `<option value="${esc(c.chapter)}">${esc(c.chapter || "(no chapter)")} (${c.count})</option>`).join("");
     sel.value = dbState.chapter;
-    status("");
     return true;
   }
   async function load(append = false) {
@@ -180,7 +181,7 @@ async function viewDb() {
   view.querySelectorAll("[data-key]").forEach((b) => (b.onclick = async () => {
     dbState.key = b.dataset.key; dbState.chapter = "";
     view.querySelectorAll("[data-key]").forEach((x) => x.classList.toggle("on", x === b));
-    if (await loadChapters()) load();
+    loadChapters(); load();   // both at once
   }));
   $(".db-chapter").onchange = (e) => { dbState.chapter = e.target.value; load(); };
   $(".db-go").onclick = () => { dbState.search = $(".db-search").value.trim(); load(); };
@@ -195,7 +196,7 @@ async function viewDb() {
     dbState.picked.clear();
     location.hash = `paper/${p.id}`;
   };
-  if (await loadChapters()) load();
+  loadChapters(); load();   // both at once
 }
 
 // ======================================================================== routing

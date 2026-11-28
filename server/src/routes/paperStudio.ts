@@ -13,6 +13,24 @@ import { plainMath } from '../utils/mathText';
 export const paperStudioRouter = Router();
 paperStudioRouter.use(authenticate, requireRoles('TEACHER', 'HOD', 'ADMIN', 'PRINCIPAL'));
 
+// The question banks change rarely but are slow to reach (8 remote databases). Answers to the read-only lookups are
+// kept in memory for 5 minutes, so the second lecturer (and every later visit) gets them instantly.
+const memo = new Map<string, { t: number; body: unknown }>();
+paperStudioRouter.use((req, res, next) => {
+  if (req.method !== 'GET' || !/^\/(db\/[^/]+\/(chapters|questions)|wizard\/|tests-bank)/.test(req.path)) return next();
+  const key = req.originalUrl, hit = memo.get(key);
+  if (hit && Date.now() - hit.t < 5 * 60_000) { res.setHeader('X-Cache', 'hit'); return res.json(hit.body); }
+  const send = res.json.bind(res);
+  res.json = (body: unknown) => {
+    if (res.statusCode === 200) {
+      if (memo.size > 400) memo.delete(memo.keys().next().value as string);
+      memo.set(key, { t: Date.now(), body });
+    }
+    return send(body);
+  };
+  next();
+});
+
 // ------------------------------------------------------------------ shared document store
 let ready: Promise<void> | null = null;
 const ensure = () => (ready ||= execute(`CREATE TABLE IF NOT EXISTS ps_docs (
