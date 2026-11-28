@@ -3,8 +3,6 @@
 import * as store from "./store.js";
 import { esc, renderMath, LETTERS, optionLabel, figureEl } from "./render.js";
 import { mountQuestionForm, blankQuestion } from "./question-form.js";
-import { need } from "./lazy.js";
-need.warm();
 import { buildPages, blankPage } from "./paper.js";
 import { keySheetPage, fitKeySheet, downloadKeyXlsx } from "./keysheet.js";
 import { generateSets, syncSets, reshuffleSet, swapInSet, moveInSet, keyText, setAnswerFromSet, positionsOf } from "./shuffle.js";
@@ -657,13 +655,5 @@ function pickFile(accept, cb) {
   i.onchange = () => i.files[0] && cb(i.files[0]);
   i.click();
 }
-
-// OCR status in the header
-fetch("/api/ocr/status").then((r) => r.json()).then((s) => {
-  const b = $("#ocr-status");
-  b.textContent = s.loaded ? "Offline reader ready" : s.error ? "Offline reader not installed" : "Offline reader loading…";
-  b.className = "ocr-status " + (s.loaded ? "ok" : s.error ? "err" : "");
-  if (s.error) b.title = s.error;
-}).catch(() => {});
 
 go();

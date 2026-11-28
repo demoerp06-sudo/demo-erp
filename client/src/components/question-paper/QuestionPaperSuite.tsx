@@ -15,7 +15,6 @@ import {
 } from './PrintableQuestionPaper';
 import { PrintableOMRSheet } from './PrintableOMRSheet';
 import { MathRenderer } from './MathRenderer';
-const OcrQuestionBank = React.lazy(() => import('./OcrQuestionBank').then((m) => ({ default: m.OcrQuestionBank })));
 
 export interface GeneratedExamSuite {
   examId: string;
@@ -49,7 +48,7 @@ interface ChapterMeta {
 
 export const QuestionPaperSuite: React.FC = () => {
   // Navigation tabs
-  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved' | 'ocr' | 'studio'>('blueprint');
+  const [activeTab, setActiveTab] = useState<'blueprint' | 'search' | 'sets' | 'matrix' | 'print' | 'omr-eval' | 'saved' | 'studio'>('blueprint');
   const [activeSetCode, setActiveSetCode] = useState<'P' | 'Q' | 'R' | 'S'>('P');
 
   // Blueprint form state
@@ -452,16 +451,6 @@ export const QuestionPaperSuite: React.FC = () => {
         >
           <Layers className="w-3.5 h-3.5" />
           Paper Studio
-        </button>
-
-        <button
-          onClick={() => setActiveTab('ocr')}
-          className={`flex items-center gap-1.5 px-3 py-2 rounded-xl transition ${
-            activeTab === 'ocr' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
-          }`}
-        >
-          <FileText className="w-3.5 h-3.5" />
-          Scanned (OCR)
         </button>
 
         <button
@@ -1180,10 +1169,6 @@ export const QuestionPaperSuite: React.FC = () => {
             style={{ height: 'calc(100vh - 190px)', minHeight: 560, border: 0 }}
           />
         </div>
-      )}
-
-      {activeTab === 'ocr' && (
-        <React.Suspense fallback={<div className="p-6 text-xs text-slate-500">Loading…</div>}><OcrQuestionBank /></React.Suspense>
       )}
 
       {activeTab === 'saved' && (

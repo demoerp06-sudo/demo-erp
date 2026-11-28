@@ -2,13 +2,10 @@ import { Router, Response } from 'express';
 import { authenticate, AuthRequest, requireRoles } from '../middleware/auth';
 import { query, queryOne, execute } from '../database/pgDb';
 import { getQuestionPool } from '../database/questionPools';
-import { plainMath, figureBoxes } from '../utils/mathText';
 
 /**
  * Paper Studio backend (port of its Python server, read-only on the 8 question databases).
  * Papers/tests/questions that lecturers create are kept in one shared table (ps_docs).
- * OCR (/convert): every cropped box is read by Mathpix, the same reader as the OCR project
- * (env MATHPIX_APP_ID / MATHPIX_APP_KEY). No model runs on this server.
  */
 export const paperStudioRouter = Router();
 paperStudioRouter.use(authenticate, requireRoles('TEACHER', 'HOD', 'ADMIN', 'PRINCIPAL'));
@@ -63,103 +60,6 @@ paperStudioRouter.delete('/store/:kind/:id', async (req, res) => {
   await ensure();
   await execute(`DELETE FROM ps_docs WHERE kind = $1 AND id = $2`, [req.params.kind, req.params.id]);
   res.json({ success: true });
-});
-
-// ------------------------------------------------------------------ OCR reader: Mathpix (as in the OCR project)
-// Every box the lecturer crops is read by Mathpix (about 1-3 s): text, formulas as $...$, chemistry as SMILES.
-// Keys (never sent to the browser): MATHPIX_APP_ID / MATHPIX_APP_KEY. Monthly spending cap: MATHPIX_MONTHLY_LIMIT_USD (default 20).
-// If no Mathpix key is set, /convert falls back to a self-hosted reader (PAPER_STUDIO_OCR_URL), if any.
-const MATHPIX_API = process.env.MATHPIX_API_URL || 'https://api.mathpix.com/v3/text';
-const COST_PER_IMAGE = 0.002;
-const MAX_B64 = 4_500_000;                                   // Mathpix's JSON body limit is 5 MB
-const mathpixKey = () => {
-  const id = (process.env.MATHPIX_APP_ID || '').trim(), key = (process.env.MATHPIX_APP_KEY || '').trim();
-  return id && key ? { id, key } : null;
-};
-/** Which of the two keys the running server can see (names only, never the values) - to find a wrong project or a missed redeploy. */
-const keyReport = () => {
-  const miss = ['MATHPIX_APP_ID', 'MATHPIX_APP_KEY'].filter((n) => !(process.env[n] || '').trim());
-  return `Not set on this server: ${miss.join(', ')}. Server: ${process.env.VERCEL_ENV || 'local'}${process.env.VERCEL_URL ? ' (' + process.env.VERCEL_URL + ')' : ''}.`;
-};
-const limitUsd = () => Number(process.env.MATHPIX_MONTHLY_LIMIT_USD || 20);
-const monthKey = () => new Date().toISOString().slice(0, 7);
-
-let usageReady: Promise<void> | null = null;
-const ensureUsage = () => (usageReady ||= execute(`CREATE TABLE IF NOT EXISTS ps_ocr_usage (month TEXT PRIMARY KEY, images INT NOT NULL DEFAULT 0)`)
-  .then(() => {}).catch((e) => { usageReady = null; throw e; }));
-async function usedImages(): Promise<number> {
-  await ensureUsage();
-  const r = await queryOne<any>(`SELECT images FROM ps_ocr_usage WHERE month = $1`, [monthKey()]);
-  return Number(r?.images || 0);
-}
-async function countImage() {
-  await ensureUsage();
-  await execute(`INSERT INTO ps_ocr_usage (month, images) VALUES ($1, 1) ON CONFLICT (month) DO UPDATE SET images = ps_ocr_usage.images + 1`, [monthKey()]);
-}
-
-/** Mathpix Markdown -> the plain text the form expects: figure links become a marker, structures keep their SMILES. */
-function cleanMathpix(text: string): string {
-  return plainMath(String(text || ''))
-    .replace(/<smiles[^>]*>([\s\S]*?)<\/smiles>/gi, (_m, s) => `[chemical structure: ${String(s).trim()}]`)
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '[figure]')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-const OCR = () => (process.env.PAPER_STUDIO_OCR_URL || '').replace(/\/+$/, '');
-const ocrHeaders = () => ({ 'Content-Type': 'application/json', ...(process.env.PAPER_STUDIO_OCR_TOKEN ? { Authorization: `Bearer ${process.env.PAPER_STUDIO_OCR_TOKEN}` } : {}) });
-
-paperStudioRouter.get('/ocr-status', async (_req, res) => {
-  if (mathpixKey()) {
-    try {
-      const n = await usedImages();
-      return res.json({ loaded: true, engine: 'Mathpix', images_this_month: n, spent_usd: +(n * COST_PER_IMAGE).toFixed(3), limit_usd: limitUsd() });
-    } catch { return res.json({ loaded: true, engine: 'Mathpix' }); }
-  }
-  if (!OCR()) return res.json({ loaded: false, error: 'The OCR reader is not connected. ' + keyReport() });
-  try {
-    const r = await fetch(OCR() + '/api/ocr/status', { headers: ocrHeaders(), signal: AbortSignal.timeout(8000) });
-    res.json(await r.json());
-  } catch { res.json({ loaded: false, error: 'The OCR reader is switched off or unreachable.' }); }
-});
-
-paperStudioRouter.post('/convert', async (req, res) => {
-  const cred = mathpixKey();
-  if (!cred) {
-    if (!OCR()) return res.status(503).json({ detail: 'The OCR reader is not connected. Ask the admin to set MATHPIX_APP_ID and MATHPIX_APP_KEY. ' + keyReport() });
-    try {
-      const r = await fetch(OCR() + '/api/convert', { method: 'POST', headers: ocrHeaders(), body: JSON.stringify(req.body), signal: AbortSignal.timeout(240000) });
-      return res.status(r.status).json(await r.json().catch(() => ({ detail: 'Bad answer from the OCR reader.' })));
-    } catch { return res.status(502).json({ detail: 'Cannot reach the OCR reader. Check it is switched on.' }); }
-  }
-  const image = String(req.body?.image || '');
-  if (!/^data:image\/(png|jpe?g|webp);base64,/i.test(image)) return res.status(400).json({ detail: 'Send the cropped image first.' });
-  if (image.length > MAX_B64) return res.status(413).json({ detail: 'The selected part is too large. Select a smaller part of the page.' });
-  try {
-    if ((await usedImages()) * COST_PER_IMAGE >= limitUsd()) {
-      return res.status(429).json({ detail: 'The monthly reading limit has been reached. Ask the admin to raise it.' });
-    }
-    const t0 = Date.now();
-    const r = await fetch(MATHPIX_API, {
-      method: 'POST',
-      headers: { app_id: cred.id, app_key: cred.key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        src: image, formats: ['text'], math_inline_delimiters: ['$', '$'], math_display_delimiters: ['$$', '$$'],
-        rm_spaces: true, include_smiles: true, idiomatic_eqn_arrays: true, include_line_data: true,
-      }),
-      signal: AbortSignal.timeout(20000),
-    });
-    if (r.status === 401 || r.status === 403) return res.status(502).json({ detail: 'The Mathpix key was refused. Ask the admin to check MATHPIX_APP_ID / MATHPIX_APP_KEY.' });
-    if (r.status === 429) return res.status(429).json({ detail: 'Mathpix is busy. Try again in a moment.' });
-    const data: any = await r.json().catch(() => null);
-    if (!r.ok || !data) return res.status(502).json({ detail: `Mathpix error (HTTP ${r.status}).` });
-    if (data.error) return res.status(502).json({ detail: `Mathpix: ${data.error_info?.message || data.error}` });
-    await countImage().catch(() => {});
-    res.json({ raw: cleanMathpix(data.text), figures: figureBoxes(data), confidence: Number(data.confidence ?? data.confidence_rate ?? 0), seconds: +((Date.now() - t0) / 1000).toFixed(1), engine: 'Mathpix' });
-  } catch (e: any) {
-    const timeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
-    res.status(502).json({ detail: timeout ? 'Mathpix did not answer in time. Try again.' : 'Cannot reach Mathpix (no internet?).' });
-  }
 });
 
 // ------------------------------------------------------------------ question databases

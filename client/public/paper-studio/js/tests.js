@@ -12,7 +12,6 @@
 
 import { esc, renderMath, figureEl } from "./render.js";
 import { icon } from "./icons.js";
-import { openCropModal } from "./crop-modal.js";
 import { generateSets, syncSets } from "./shuffle.js";
 
 // ------------------------------------------------------------------ marking patterns
@@ -690,7 +689,7 @@ export function initTests(ctx) {
     };
   }
 
-  /** Edit one part (question, an option, the solution): type, or crop + convert from a page. */
+  /** Edit one part (question, an option, the solution): type, or add images. */
   function partEditor(q, part, idx, after) {
     const name = part === "text" ? "Question" : part === "option" ? `Option ${idx + 1}` : part === "num" ? "Answer" : "Solution";
     const get = () => (part === "text" ? q.text : part === "option" ? q.options[idx].text : part === "num" ? String(q.numAnswer ?? "") : q.solution || "");
@@ -699,7 +698,7 @@ export function initTests(ctx) {
     const m = modal(name, `
       <div class="pe-box">
         ${imgs ? `<div class="pe-row"><label class="filebox"><b>Choose image</b><span class="fname">No file</span><input type="file" accept="image/*" hidden></label>
-          <button type="button" class="btn btn-blue btn-sm pe-crop">${icon("edit", 13)} Crop &amp; convert from a page</button></div>` : ""}
+</div>` : ""}
         <label>${esc(name)} text<textarea rows="5" class="pe-ta"></textarea></label>
         <div class="cm-lab">Preview</div><div class="qf-render pe-prev"></div>
         ${imgs ? `<div class="pe-imgs"></div>` : ""}
@@ -733,11 +732,6 @@ export function initTests(ctx) {
       fr.onload = () => { work.push({ src: fr.result, width: 70, labels: [] }); drawImgs(); };
       fr.readAsDataURL(file);
     });
-    m.el.querySelector(".pe-crop")?.addEventListener("click", () => openCropModal(part === "option" ? "option" : part === "solution" ? "solution" : "question", (res) => {
-      if (res.kind === "image") { work.push({ src: res.image, width: 70, labels: [] }); drawImgs(); return; }
-      ta.value = res.data.solution ?? res.data.text ?? res.data.question ?? "";
-      render();
-    }));
     m.el.querySelector("[data-x]").onclick = m.close;
     m.el.querySelector("[data-ok]").onclick = async () => {
       const v = ta.value;

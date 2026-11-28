@@ -1,12 +1,10 @@
 // The question form, laid out like the reference video: every field has its text box, an
-// image picker and an edit (crop) button that opens the crop window.
+// image picker.
 // Used on the Add Question page and when editing a question from a paper.
 
 import { esc, renderMath, figureEl } from "./render.js";
-import { openConvertPage } from "./crop-modal.js";
 import { openDiagramEditor } from "./diagram.js";
 import { uid } from "./store.js";
-import { icon } from "./icons.js";
 
 export function blankQuestion() {
   return {
@@ -29,7 +27,7 @@ export function mountQuestionForm(root, q0, opts = {}) {
       <div class="qf-grid3">
         <label>Question Type <span class="req">*</span><select name="type"><option value="MCQ">1. MCQ Question</option><option value="NUMERICAL">2. Numerical Question</option></select></label>
         <label>Select subject <span class="req">*</span><input name="subject" value="${esc(q.subject)}" placeholder="Mathematics" list="subject-list"></label>
-        <label>Select chapter<span class="qf-chap"><input name="chapter" value="${esc(q.chapter)}" placeholder="Triangles"><button type="button" class="btn btn-blue qf-convert">Convert</button></span></label>
+        <label>Select chapter<input name="chapter" value="${esc(q.chapter)}" placeholder="Triangles"></label>
       </div>
       <div class="qf-grid3">
         <label>Select topic<input name="topic" value="${esc(q.topic || "")}" placeholder="Topic"></label>
@@ -54,27 +52,6 @@ export function mountQuestionForm(root, q0, opts = {}) {
   form.level.onchange = (e) => (q.level = e.target.value ? +e.target.value : "");
   form.track.onchange = (e) => (q.track = e.target.value ? +e.target.value : "");
 
-  // result of the full-page convert for the question: text only, or everything
-  function convertDone(res) {
-    const d = res.data;
-    q.text = d.question;
-    const add = (list, srcs) => (srcs || []).forEach((src) => list.push({ src, width: 70, labels: [] }));
-    add(q.images, d.images?.question);
-    if (res.mode === "all") {
-      if (q.type === "MCQ") d.images?.options?.forEach((srcs, i) => add(q.options[i].images, srcs));
-      add(q.solutionImages, d.images?.solution);
-      if (q.type === "MCQ") {
-        d.options.forEach((t, i) => (q.options[i].text = t));
-        if (d.answer) q.answer = [+d.answer - 1];
-      }
-      q.solution = d.solution;
-      const slot = form.querySelector('[data-slot="solution"]');
-      slot.innerHTML = "";
-      field(slot, "Solution", () => q.solution, (v) => (q.solution = v), () => q.solutionImages, "solution");
-    }
-    redrawFields();
-  }
-
   function field(slot, label, getText, setText, getImgs, target) {
     const wrap = document.createElement("div");
     wrap.className = "qf-field";
@@ -90,7 +67,6 @@ export function mountQuestionForm(root, q0, opts = {}) {
         <label class="qf-imglab">${name} Image(s)</label>
         <div class="qf-row">
           <label class="filebox"><b>Choose File</b><span class="fname">No file</span><input type="file" accept="image/*" hidden multiple></label>
-          <button type="button" class="btn btn-ico" title="Crop and convert from a page">${icon("edit", 15)}</button>
         </div>
       </div>`;
     const ta = wrap.querySelector("textarea"), rd = wrap.querySelector(".qf-render"), imgs = wrap.querySelector(".qf-imgs");
@@ -119,12 +95,6 @@ export function mountQuestionForm(root, q0, opts = {}) {
       e.target.value = "";
       drawImgs();
     };
-    wrap.querySelector(".btn-ico").onclick = () => openConvertPage((res) => {
-      if (res.kind === "image") { getImgs().push({ src: res.image, width: 70, labels: [] }); drawImgs(); return; }
-      if (target === "question") return convertDone(res);
-      const t = res.data.solution ?? res.data.text ?? "";
-      setText(t); ta.value = t; renderMath(rd, t);
-    }, target);
     (slot || form.querySelector(".qf-fields")).appendChild(wrap);
     return wrap;
   }
@@ -163,7 +133,6 @@ export function mountQuestionForm(root, q0, opts = {}) {
   form.subject.oninput = (e) => (q.subject = e.target.value.trim());
   form.chapter.oninput = (e) => (q.chapter = e.target.value.trim());
   form.type.onchange = (e) => { q.type = e.target.value; redrawFields(); };
-  form.querySelector(".qf-convert").onclick = () => openConvertPage(convertDone, "question");
   root.querySelector(".qf-cancel")?.addEventListener("click", () => opts.onCancel());
   root.querySelector(".qf-save").onclick = async () => {
     const msg = root.querySelector(".qf-msg");

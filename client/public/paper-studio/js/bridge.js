@@ -6,8 +6,6 @@
     [/^\/api\/db\//, "/api/paper-studio/db/"],
     [/^\/api\/wizard\//, "/api/paper-studio/wizard/"],
     [/^\/api\/tests\/bank/, "/api/paper-studio/tests-bank"],
-    [/^\/api\/convert/, "/api/paper-studio/convert"],
-    [/^\/api\/ocr\/status/, "/api/paper-studio/ocr-status"],
   ];
   // Where SIRMV's API lives (the page that embeds us passes it: it can be a separate backend, not this origin).
   try { document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || ""; } catch (e) { /* none */ }
