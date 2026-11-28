@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { authenticate, AuthRequest, requireRoles } from '../middleware/auth';
 import { query, queryOne, execute } from '../database/pgDb';
 import { getQuestionPool } from '../database/questionPools';
+import { plainMath } from '../utils/mathText';
 
 /**
  * Paper Studio backend (port of its Python server, read-only on the 8 question databases).
@@ -80,7 +81,7 @@ async function countImage() {
 
 /** Mathpix Markdown -> the plain text the form expects: figure links become a marker, structures keep their SMILES. */
 function cleanMathpix(text: string): string {
-  return String(text || '')
+  return plainMath(String(text || ''))
     .replace(/<smiles[^>]*>([\s\S]*?)<\/smiles>/gi, (_m, s) => `[chemical structure: ${String(s).trim()}]`)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '[figure]')
     .replace(/\n{3,}/g, '\n\n')

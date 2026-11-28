@@ -58,7 +58,11 @@ export function mountQuestionForm(root, q0, opts = {}) {
   function convertDone(res) {
     const d = res.data;
     q.text = d.question;
+    const add = (list, srcs) => (srcs || []).forEach((src) => list.push({ src, width: 70, labels: [] }));
+    add(q.images, d.images?.question);
     if (res.mode === "all") {
+      if (q.type === "MCQ") d.images?.options?.forEach((srcs, i) => add(q.options[i].images, srcs));
+      add(q.solutionImages, d.images?.solution);
       if (q.type === "MCQ") {
         d.options.forEach((t, i) => (q.options[i].text = t));
         if (d.answer) q.answer = [+d.answer - 1];

@@ -353,3 +353,9 @@ html { scroll-behavior: smooth; }
 * { scrollbar-width: none; -ms-overflow-style: none; }
 *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .cm-backdrop { scroll-behavior: smooth; overscroll-behavior: contain; }
+
+.cp-imgs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.cp-img { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cp-img img { max-height: 110px; max-width: 220px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; }
+.cp-useimg { margin-top: 8px; }
+.cp-simple .cp-useimg, .cp-simple .cp-imgs { display: none; }

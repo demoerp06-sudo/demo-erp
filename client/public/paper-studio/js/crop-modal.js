@@ -317,10 +317,10 @@ export function openConvertPage(onResult, target = "question") {
         </div>
         <div class="cp-fields">
           <div class="cp-f cp-wide"><label class="cm-lab">Converted Text</label><textarea class="cm-text" rows="5"></textarea><div class="cm-render" hidden></div><button class="btn btn-sm cp-split" type="button">Split into fields</button></div>
-          <div class="cp-f cp-wide"><label class="cm-lab">Question</label><textarea data-f="question" rows="3"></textarea><div class="qf-render" data-r="question"></div></div>
-          ${[1, 2, 3, 4].map((n) => `<div class="cp-f"><label class="cm-lab">Option ${n}</label><textarea data-f="o${n}" rows="2"></textarea><div class="qf-render" data-r="o${n}"></div></div>`).join("")}
+          <div class="cp-f cp-wide"><label class="cm-lab">Question</label><textarea data-f="question" rows="3"></textarea><div class="qf-render" data-r="question"></div><div class="cp-imgs" data-i="question"></div><button class="btn btn-sm cp-useimg" data-for="question" type="button">Use crop as image</button></div>
+          ${[1, 2, 3, 4].map((n) => `<div class="cp-f"><label class="cm-lab">Option ${n}</label><textarea data-f="o${n}" rows="2"></textarea><div class="qf-render" data-r="o${n}"></div><div class="cp-imgs" data-i="o${n}"></div><button class="btn btn-sm cp-useimg" data-for="o${n}" type="button">Use crop as image</button></div>`).join("")}
           <div class="cp-f"><label class="cm-lab">Correct answer</label><select data-f="answer"><option value="">Not set</option>${[1, 2, 3, 4].map((n) => `<option value="${n}">Option ${n}</option>`).join("")}</select></div>
-          <div class="cp-f cp-wide"><label class="cm-lab">Solution</label><textarea data-f="solution" rows="3"></textarea><div class="qf-render" data-r="solution"></div></div>
+          <div class="cp-f cp-wide"><label class="cm-lab">Solution</label><textarea data-f="solution" rows="3"></textarea><div class="qf-render" data-r="solution"></div><div class="cp-imgs" data-i="solution"></div><button class="btn btn-sm cp-useimg" data-for="solution" type="button">Use crop as image</button></div>
         </div>
         <div class="cm-actions">
           <button class="btn btn-grey" data-a="cancel">Cancel</button>
@@ -338,6 +338,24 @@ export function openConvertPage(onResult, target = "question") {
   const f = (n) => m.querySelector(`[data-f="${n}"]`), r = (n) => m.querySelector(`[data-r="${n}"]`);
   const names = ["question", "o1", "o2", "o3", "o4", "solution"];
   const raw = m.querySelector(".cm-text");
+  // images picked for a field: the box you dragged on the page is added as that field's image
+  const imgs = Object.fromEntries(names.map((n) => [n, []]));
+  const drawImgs = (n) => {
+    const box = m.querySelector(`.cp-imgs[data-i="${n}"]`);
+    box.innerHTML = "";
+    imgs[n].forEach((src, i) => {
+      const c = document.createElement("div");
+      c.className = "cp-img";
+      c.innerHTML = `<img alt="" src="${src}"><button type="button" class="btn btn-sm">Remove</button>`;
+      c.querySelector("button").onclick = () => { imgs[n].splice(i, 1); drawImgs(n); };
+      box.appendChild(c);
+    });
+  };
+  m.querySelectorAll(".cp-useimg").forEach((b) => (b.onclick = () => {
+    const url = cropUrl();
+    if (!url) return status("Drag a box over the picture first, then press this.", "err");
+    imgs[b.dataset.for].push(url); drawImgs(b.dataset.for); status("");
+  }));
   names.forEach((n) => f(n).addEventListener("input", () => renderMath(r(n), f(n).value)));
   const split = () => {
     const d = parseConverted(raw.value);
@@ -352,10 +370,11 @@ export function openConvertPage(onResult, target = "question") {
   const draft = drafts[target];
   if (draft) {
     raw.value = draft.raw;
+    if (draft.imgs) names.forEach((n) => { imgs[n] = draft.imgs[n] || []; drawImgs(n); });
     [...names, "answer"].forEach((n) => (f(n).value = draft.f[n] || ""));
     names.forEach((n) => renderMath(r(n), f(n).value));
   }
-  const keep = () => { drafts[target] = { raw: raw.value, f: Object.fromEntries([...names, "answer"].map((n) => [n, f(n).value])) }; };
+  const keep = () => { drafts[target] = { imgs: structuredClone(imgs), raw: raw.value, f: Object.fromEntries([...names, "answer"].map((n) => [n, f(n).value])) }; };
   // the page header's back arrow closes this page and returns to the tab that was open
   try { window.parent.__psInnerClose = () => { keep(); close(); }; } catch (e) { /* none */ }
   m.querySelector(".cp-split").onclick = split;
@@ -380,8 +399,12 @@ export function openConvertPage(onResult, target = "question") {
       drafts[target] = null; onResult({ kind: "text", mode, data: mode === "solution" ? { solution: t } : { text: t } }); return leaveAfter();
     }
     const question = f("question").value.trim();
-    if (!question) return status("Convert an image first, or type the question.", "err");
-    const data = { question, options: [1, 2, 3, 4].map((n) => f("o" + n).value.trim()), answer: f("answer").value, solution: f("solution").value.trim() };
+    if (!question && !imgs.question.length) return status("Convert an image first, or type the question.", "err");
+    const txt = (n) => { const v = f(n).value.trim(); return imgs[n].length ? v.replace(/\[figure\]/g, "").trim() : v; };
+    const data = {
+      question: txt("question"), options: [1, 2, 3, 4].map((n) => txt("o" + n)), answer: f("answer").value, solution: txt("solution"),
+      images: { question: imgs.question, options: [1, 2, 3, 4].map((n) => imgs["o" + n]), solution: imgs.solution },
+    };
     drafts[target] = null; onResult({ kind: "text", mode, data }); leaveAfter();
   }));
   function leaveAfter() { close(); }
