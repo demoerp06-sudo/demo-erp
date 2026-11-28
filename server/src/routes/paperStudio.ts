@@ -2,7 +2,7 @@ import { Router, Response } from 'express';
 import { authenticate, AuthRequest, requireRoles } from '../middleware/auth';
 import { query, queryOne, execute } from '../database/pgDb';
 import { getQuestionPool } from '../database/questionPools';
-import { plainMath } from '../utils/mathText';
+import { plainMath, figureBoxes } from '../utils/mathText';
 
 /**
  * Paper Studio backend (port of its Python server, read-only on the 8 question databases).
@@ -145,7 +145,7 @@ paperStudioRouter.post('/convert', async (req, res) => {
       headers: { app_id: cred.id, app_key: cred.key, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         src: image, formats: ['text'], math_inline_delimiters: ['$', '$'], math_display_delimiters: ['$$', '$$'],
-        rm_spaces: true, include_smiles: true, idiomatic_eqn_arrays: true,
+        rm_spaces: true, include_smiles: true, idiomatic_eqn_arrays: true, include_line_data: true,
       }),
       signal: AbortSignal.timeout(20000),
     });
@@ -155,7 +155,7 @@ paperStudioRouter.post('/convert', async (req, res) => {
     if (!r.ok || !data) return res.status(502).json({ detail: `Mathpix error (HTTP ${r.status}).` });
     if (data.error) return res.status(502).json({ detail: `Mathpix: ${data.error_info?.message || data.error}` });
     await countImage().catch(() => {});
-    res.json({ raw: cleanMathpix(data.text), confidence: Number(data.confidence ?? data.confidence_rate ?? 0), seconds: +((Date.now() - t0) / 1000).toFixed(1), engine: 'Mathpix' });
+    res.json({ raw: cleanMathpix(data.text), figures: figureBoxes(data), confidence: Number(data.confidence ?? data.confidence_rate ?? 0), seconds: +((Date.now() - t0) / 1000).toFixed(1), engine: 'Mathpix' });
   } catch (e: any) {
     const timeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
     res.status(502).json({ detail: timeout ? 'Mathpix did not answer in time. Try again.' : 'Cannot reach Mathpix (no internet?).' });

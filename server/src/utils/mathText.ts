@@ -34,3 +34,43 @@ export function simplifyInline(src: string): string | null {
 export function plainMath(text: string): string {
   return text.replace(/(?<!\$)\$(?!\$)([^$\n]+?)\$(?!\$)/g, (whole, inner) => simplifyInline(inner) ?? whole);
 }
+
+
+export interface FigureBox { x: number; y: number; w: number; h: number }
+
+/**
+ * Where the diagrams are in the picture Mathpix read, in reading order (top to bottom, left to right within a row).
+ * Taken from Mathpix's line data (type "diagram") and from the crop links it puts in the text.
+ */
+export function figureBoxes(data: any): FigureBox[] {
+  const boxes: FigureBox[] = [];
+  const add = (x: number, y: number, w: number, h: number) => {
+    if (![x, y, w, h].every(Number.isFinite) || w < 24 || h < 24) return;
+    const b = { x: Math.max(0, Math.round(x)), y: Math.max(0, Math.round(y)), w: Math.round(w), h: Math.round(h) };
+    const same = boxes.some((o) => {                                  // the same diagram reported twice
+      const ix = Math.max(0, Math.min(o.x + o.w, b.x + b.w) - Math.max(o.x, b.x)), iy = Math.max(0, Math.min(o.y + o.h, b.y + b.h) - Math.max(o.y, b.y));
+      return ix * iy > 0.5 * Math.min(o.w * o.h, b.w * b.h);
+    });
+    if (!same) boxes.push(b);
+  };
+  for (const ln of Array.isArray(data?.line_data) ? data.line_data : []) {
+    if (!['diagram', 'figure', 'image', 'chart'].includes(String(ln?.type)) || !Array.isArray(ln.cnt) || !ln.cnt.length) continue;
+    const xs = ln.cnt.map((p: number[]) => p[0]), ys = ln.cnt.map((p: number[]) => p[1]);
+    add(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  }
+  for (const m of String(data?.text || '').matchAll(/!\[[^\]]*\]\(([^)]*)\)/g)) {
+    const q = new URLSearchParams(m[1].split('?')[1] || '');
+    add(Number(q.get('top_left_x')), Number(q.get('top_left_y')), Number(q.get('width')), Number(q.get('height')));
+  }
+  // reading order: rows by vertical overlap, then left to right
+  boxes.sort((a, b) => a.y - b.y);
+  const rows: FigureBox[][] = [];
+  for (const b of boxes) {
+    const row = rows.find((r) => {
+      const top = Math.min(...r.map((o) => o.y)), bottom = Math.max(...r.map((o) => o.y + o.h));
+      return Math.min(bottom, b.y + b.h) - Math.max(top, b.y) > 0.5 * Math.min(b.h, bottom - top);
+    });
+    if (row) row.push(b); else rows.push([b]);
+  }
+  return rows.flatMap((r) => r.sort((a, b) => a.x - b.x));
+}

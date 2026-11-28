@@ -177,6 +177,8 @@ async function convert(mode) {
     if (!r.ok) throw new Error(data.detail || `Error ${r.status}`);
     if (!state) return;
     state.raw = data;
+    state.sent = image;
+    state.figures = Array.isArray(data.figures) ? data.figures : [];
     const t = state.m.querySelector(".cm-text");
     t.value = data.raw;
     renderMath(state.m.querySelector(".cm-render"), t.value);
@@ -365,7 +367,34 @@ export function openConvertPage(onResult, target = "question") {
     f("solution").value = d.solution;
     names.forEach((n) => renderMath(r(n), f(n).value));
   };
-  state.afterConvert = split;
+  // diagrams found by the reader are cut out of the picture and put on the right field:
+  // options with no text get them in order (the last ones), anything before that belongs to the question
+  const autoFigures = async () => {
+    const figs = state.figures || [];
+    if (!figs.length || !state.sent) return;
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = state.sent; }).catch(() => {});
+    if (!img.naturalWidth) return;
+    const cut = (b) => {
+      const pad = 6, x = Math.max(0, b.x - pad), y = Math.max(0, b.y - pad);
+      const w = Math.min(img.naturalWidth - x, b.w + 2 * pad), h = Math.min(img.naturalHeight - y, b.h + 2 * pad);
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(img, x, y, w, h, 0, 0, w, h);
+      return c.toDataURL("image/png");
+    };
+    const empty = [1, 2, 3, 4].filter((n) => /^\s*(\[figure\]\s*)*$/.test(f("o" + n).value));
+    const toOptions = Math.min(empty.length, figs.length);
+    const urls = figs.map(cut);
+    names.forEach((n) => { imgs[n] = []; });
+    const forOptions = empty.length >= figs.length ? empty.slice(0, figs.length) : empty;
+    const optionFigs = urls.slice(urls.length - toOptions);
+    forOptions.slice(0, toOptions).forEach((n, i) => { imgs["o" + n].push(optionFigs[i]); f("o" + n).value = ""; });
+    urls.slice(0, urls.length - toOptions).forEach((u) => imgs.question.push(u));
+    f("question").value = f("question").value.replace(/\[figure\]/g, "").trim();
+    names.forEach((n) => drawImgs(n));
+    status(`Done. ${urls.length} diagram${urls.length > 1 ? "s were" : " was"} added as image${urls.length > 1 ? "s" : ""}. Check them.`, "ok");
+  };
+  state.afterConvert = (rawText) => { split(); autoFigures(); };
   // text typed here is kept if you go back and open the page again
   const draft = drafts[target];
   if (draft) {
