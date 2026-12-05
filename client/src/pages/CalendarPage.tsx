@@ -3,6 +3,7 @@ import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { Plus, X, Trash2, CalendarDays } from 'lucide-react';
+import { baseCalendar } from '../academic/calendarData';
 
 const TYPE_STYLES: Record<string, string> = {
   HOLIDAY: 'bg-rose-50 border-rose-200 text-rose-700',
@@ -62,7 +63,8 @@ export const CalendarPage: React.FC = () => {
 
   // Group upcoming-first, grouped by month for readability
   const today = new Date().toISOString().slice(0, 10);
-  const all = events.map((e) => ({ ...e, event_date: String(e.event_date).slice(0, 10) }));
+  const seen = new Set(events.map((e) => `${e.title}|${String(e.event_date).slice(0, 10)}`));
+  const all = [...events.map((e) => ({ ...e, event_date: String(e.event_date).slice(0, 10) })), ...baseCalendar().filter((b) => !seen.has(`${b.title}|${b.event_date}`))];
   const sorted = all
     .filter((e) => (filter === 'ALL' || e.event_type === filter) && (showPast || (e.end_date || e.event_date) >= today))
     .sort((a, b) => a.event_date.localeCompare(b.event_date));

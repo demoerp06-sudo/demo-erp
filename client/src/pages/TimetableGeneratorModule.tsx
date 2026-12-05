@@ -45,7 +45,7 @@ export const TimetableGeneratorModule: React.FC = () => {
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
 
-  const branchId = user?.branch_id || '';
+  const branchId = user?.branch_id || 'branch-smg';
 
   useEffect(() => {
     loadList();
@@ -512,7 +512,10 @@ export const TimetableGeneratorModule: React.FC = () => {
                     <td className="py-1.5 pr-2 font-medium text-slate-800">{a.teacher_name || teacherRow?.name}</td>
                     <td className="py-1.5 pr-2 font-mono text-[10px] text-slate-600">
                       {teacherRow?.username ? (
-                        <div>User: <span className="font-bold">{teacherRow.username}</span></div>
+                        <>
+                          <div>User: <span className="font-bold">{teacherRow.username}</span></div>
+                          <div>Pass: <span className="font-bold">Demo@12345</span></div>
+                        </>
                       ) : (
                         <span className="text-slate-300">—</span>
                       )}

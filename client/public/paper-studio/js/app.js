@@ -6,6 +6,7 @@ import { mountQuestionForm, blankQuestion } from "./question-form.js";
 import { buildPages, blankPage } from "./paper.js";
 import { keySheetPage, fitKeySheet, downloadKeyXlsx } from "./keysheet.js";
 import { generateSets, syncSets, reshuffleSet, swapInSet, moveInSet, keyText, setAnswerFromSet, positionsOf } from "./shuffle.js";
+import { SAMPLE_QUESTIONS } from "./samples.js";
 import { icon } from "./icons.js";
 import { initTests } from "./tests.js";
 import { initExtra } from "./extra.js";
@@ -272,6 +273,7 @@ async function viewBank() {
       <button class="btn btn-blue btn-sm" id="b-paper" disabled>${icon("papers", 14)} Create paper from selected</button>
       <button class="btn btn-sm" id="b-import">${icon("upload", 14)} Import</button>
       <button class="btn btn-sm" id="b-export">${icon("download", 14)} Export</button>
+      ${qs.length ? "" : `<button class="btn btn-sm" id="b-sample">Load sample questions</button>`}
     </div>
     <div class="qcards"></div>`;
   const list = $(".qcards");
@@ -311,9 +313,10 @@ async function viewBank() {
       };
       list.appendChild(card);
     });
-    if (!qs.length) list.innerHTML = `<p class="muted center">No questions yet. Add some on the New tab or import a JSON file.</p>`;
+    if (!qs.length) list.innerHTML = `<p class="muted center">No questions yet. Add some on the New tab, import a JSON file, or load the samples.</p>`;
   };
   $(".bank-filter").oninput = draw;
+  $("#b-sample")?.addEventListener("click", async () => { for (const q of SAMPLE_QUESTIONS) await store.saveQuestion(structuredClone(q)); go(); });
   $("#b-export").onclick = () => download(new Blob([JSON.stringify(qs, null, 1)], { type: "application/json" }), "questions.json");
   $("#b-import").onclick = () => pickFile("application/json", async (file) => {
     const arr = JSON.parse(await file.text());

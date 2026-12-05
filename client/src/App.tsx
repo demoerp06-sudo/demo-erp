@@ -10,7 +10,18 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { useBrand } from './context/BrandContext';
 import { useAuth } from './context/AuthContext';
 import { ArrowLeft } from 'lucide-react';
+import { StudentsAcademic } from './academic/StudentsAcademic';
+import { ClassesAcademic } from './academic/ClassesAcademic';
+import { StaffsAcademic } from './academic/StaffsAcademic';
+import { HostelAcademic } from './academic/HostelAcademic';
+import { AttendanceAcademic } from './academic/AttendanceAcademic';
+import { ExamAcademic } from './academic/ExamAcademic';
+import { ReportsAcademic } from './academic/ReportsAcademic';
+import { TimetableAcademic } from './academic/TimetableAcademic';
+import { ExamManagementModule } from './pages/ExamManagementModule';
 import { BlueprintModule } from './academic/BlueprintModule';
+import { sectionsFor as scopedSections, deptOfHod } from './academic/scope';
+import { TimetableGenerator } from './academic/TimetableGenerator';
 import { LeaderboardAcademic } from './academic/LeaderboardAcademic';
 import { CallOverlay } from './components/CallOverlay';
 import { ScreenBoundary } from './components/ScreenBoundary';
@@ -25,15 +36,13 @@ const OutpassSystem = lazyWithRetry(() => import('./pages/OutpassSystem').then((
 const ReportCardGenerator = lazyWithRetry(() => import('./pages/ReportCardGenerator').then((m) => ({ default: m.ReportCardGenerator })));
 const ReportsModule = lazyWithRetry(() => import('./pages/ReportsModule').then((m) => ({ default: m.ReportsModule })));
 const LiveClassModule = lazyWithRetry(() => import('./pages/LiveClassModule').then((m) => ({ default: m.LiveClassModule })));
-const MissedRecordingsPage = lazyWithRetry(() => import('./pages/MissedRecordingsPage').then((m) => ({ default: m.MissedRecordingsPage })));
+const TestsAndMarksModule = lazyWithRetry(() => import('./pages/TestsAndMarksModule').then((m) => ({ default: m.TestsAndMarksModule })));
 const ClassesPage = lazyWithRetry(() => import('./pages/ClassesPage').then((m) => ({ default: m.ClassesPage })));
 const BatchesPage = lazyWithRetry(() => import('./pages/BatchesPage').then((m) => ({ default: m.BatchesPage })));
 const TestsHub = lazyWithRetry(() => import('./components/TestsHub').then((m) => ({ default: m.TestsHub })));
 const BoardMarksPage = lazyWithRetry(() => import('./pages/BoardMarksPage').then((m) => ({ default: m.BoardMarksPage })));
 const NoticeboardModule = lazyWithRetry(() => import('./pages/NoticeboardModule').then((m) => ({ default: m.NoticeboardModule })));
 const FeeModule = lazyWithRetry(() => import('./pages/FeeModule').then((m) => ({ default: m.FeeModule })));
-const ExamManagementModule = lazyWithRetry(() => import('./pages/ExamManagementModule').then((m) => ({ default: m.ExamManagementModule })));
-const TimetableGeneratorModule = lazyWithRetry(() => import('./pages/TimetableGeneratorModule').then((m) => ({ default: m.TimetableGeneratorModule })));
 const MyExamDutiesPage = lazyWithRetry(() => import('./pages/MyExamDutiesPage').then((m) => ({ default: m.MyExamDutiesPage })));
 const InvigilatorRequestsPage = lazyWithRetry(() => import('./pages/InvigilatorRequestsPage').then((m) => ({ default: m.InvigilatorRequestsPage })));
 const InvigilationScanPage = lazyWithRetry(() => import('./pages/InvigilationScanPage').then((m) => ({ default: m.InvigilationScanPage })));
@@ -66,9 +75,12 @@ export function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const { user, isLoading } = useAuth();
   const { brand } = useBrand();
-  const leaderboardRole = !!user && ['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER'].includes(user.role);
-  const blueprintRole = !!user && ['ADMIN', 'PRINCIPAL', 'HOD', 'WARDEN', 'HEAD_WARDEN', 'EXAM_DEPARTMENT'].includes(user.role);
-  const admissionRole = !!user && ['ADMIN', 'PRINCIPAL'].includes(user.role);
+  // Academic overview (icons -> class -> students) for leadership/teaching roles
+  const academicRole = !!user && ['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'EXAM_DEPARTMENT'].includes(user.role);
+  const leadRole = !!user && ['ADMIN', 'PRINCIPAL'].includes(user.role);   // sees every department and class
+  const myClasses = scopedSections(user?.role, user?.staffId) || undefined; // HOD / teacher only see their own classes
+  const myDept = user?.role === 'HOD' ? deptOfHod(user?.staffId) : null;
+  const hostelRole = academicRole || user?.role === 'WARDEN' || user?.role === 'HEAD_WARDEN';
   // tapping a sidebar icon always returns to that module's first page
   const [navNonce, setNavNonce] = useState(0);
   const activeTabRef = useRef(activeTab); activeTabRef.current = activeTab;
@@ -242,31 +254,17 @@ export function App() {
           <Suspense fallback={<AcademicLoading />}>
           {activeTab === 'dashboard-home' ? (
             <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
-          ) : activeTab === 'blueprint' && blueprintRole ? (
+
+          ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
             <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'admission' && admissionRole ? (
+
+          ) : activeTab === 'admission' ? (
             <AdmissionAcademic onExit={() => selectTab('dashboard-home')} />
+
           ) : activeTab === 'parent-connect' ? (
             <ParentConnectAcademic onExit={() => selectTab('dashboard-home')} />
-          ) : activeTab === 'leaderboard' && leaderboardRole ? (
-            <LeaderboardAcademic onExit={() => selectTab('dashboard-home')} />
           ) : activeTab === 'exam-management' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Exam Management</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Rooms, Seating & Invigilation</p>
-                </div>
-              </div>
-              <ExamManagementModule />
-            </div>
+            <ExamManagementModule />
           ) : activeTab === 'staffs' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#ded9cf]">
@@ -481,22 +479,7 @@ export function App() {
               )}
             </div>
           ) : activeTab === 'timetable-generator' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Timetable Generator</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Constraint-Based Auto Scheduler</p>
-                </div>
-              </div>
-              <TimetableGeneratorModule />
-            </div>
+            <TimetableGenerator onBack={() => setActiveTab('dashboard-home')} />
           ) : activeTab === 'my-exam-duty' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <MyExamDutiesPage />
@@ -617,7 +600,7 @@ export function App() {
                   </p>
                 </div>
               </div>
-              {user?.role === 'STUDENT' ? <MissedRecordingsPage /> : <LiveClassModule />}
+              <LiveClassModule />
             </div>
           ) : activeTab === 'sms' ? (
             <div className="space-y-6 max-w-7xl mx-auto">

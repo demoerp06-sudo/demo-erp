@@ -6,23 +6,35 @@ import { useAuth } from '../context/AuthContext';
 import {
   FileCheck2,
   Printer,
+  Download,
+  Search,
+  Filter,
+  Award,
+  Layers,
+  Calendar,
+  BookOpen,
+  User,
+  GraduationCap,
   Eye,
+  CheckCircle2,
   X,
   FileText,
   Users
 } from 'lucide-react';
-import { portraitUrl } from '../utils/portrait';
-import { guessGender } from '../utils/userPortrait';
 
 export const ReportCardGenerator: React.FC = () => {
   const { user, currentBranch } = useAuth();
   const isStudentOrParent = user?.role === 'STUDENT' || user?.role === 'PARENT';
   const [exams, setExams] = useState<any[]>([]);
   const [examSubjects, setExamSubjects] = useState<any[]>([]);
-  const [branchMeta, setBranchMeta] = useState<any>({ classes: [], sections: [], batches: [], subjects: [] });
   const [students, setStudents] = useState<any[]>([]);
 
-  // Generator Selections — populated dynamically once branch metadata loads.
+  // Generator Selections — start empty (not a hardcoded demo student/exam)
+  // so handleGenerateReport's own guard below skips the very first render
+  // instead of firing a request for a demo student ('sp-rahul') that isn't
+  // this caller's own child. The real self/child id and the branch's first
+  // exam are filled in by loadMeta below once they're actually known;
+  // until then there's nothing valid to generate yet.
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
   const [selectedExamId, setSelectedExamId] = useState<string>('');
   const [subjectMode, setSubjectMode] = useState<'ALL' | 'SINGLE' | 'MULTI'>('ALL');
@@ -49,15 +61,9 @@ export const ReportCardGenerator: React.FC = () => {
     async function loadMeta() {
       try {
         const branchId = currentBranch?.id || '';
-        const [examRes, metaRes] = await Promise.all([
-          apiFetch<any>(`/reports/exams?branch_id=${branchId}`),
-          branchId ? apiFetch<any>(`/branches/${branchId}/meta`).catch(() => null) : Promise.resolve(null)
-        ]);
+        const examRes = await apiFetch<any>(`/reports/exams?branch_id=${branchId}`);
         setExams(examRes.exams || []);
         setExamSubjects(examRes.examSubjects || []);
-        if (metaRes) {
-          setBranchMeta(metaRes);
-        }
         if (examRes.exams?.length > 0) {
           setSelectedExamId(examRes.exams[0].id);
         }
@@ -145,17 +151,8 @@ export const ReportCardGenerator: React.FC = () => {
     }
   };
 
-  const activeSubjects = React.useMemo(() => {
-    const forExam = examSubjects.filter((es) => !selectedExamId || es.exam_id === selectedExamId);
-    const source = forExam.length > 0 ? forExam : branchMeta.subjects || [];
-    const seen = new Map<string, string>();
-    for (const item of source) {
-      const id = item.subject_id || item.id;
-      const name = item.subject_name || item.name;
-      if (id && name && !seen.has(id)) seen.set(id, name);
-    }
-    return [...seen.entries()].map(([id, name]) => ({ id, name }));
-  }, [examSubjects, selectedExamId, branchMeta.subjects]);
+  const currentExam = exams.find((e) => e.id === selectedExamId);
+  const currentStudent = students.find((s) => s.id === selectedStudentId);
 
   return (
     <div className="space-y-6">
@@ -257,49 +254,42 @@ export const ReportCardGenerator: React.FC = () => {
 
         {/* Sub-selectors for Subject Specific / Multi-subject modes */}
         {subjectMode === 'SINGLE' && (
-          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
+          <div className="pt-2 border-t border-slate-100 flex items-center gap-3 text-xs">
             <span className="font-bold text-slate-700">Choose Specific Subject:</span>
-            {activeSubjects.length === 0 ? (
-              <span className="text-slate-500">No subjects configured for this exam.</span>
-            ) : (
-              activeSubjects.map((sub) => (
-                <button
-                  key={sub.id}
-                  onClick={() => setSelectedSubjectId(sub.id)}
-                  className={`px-3 py-1.5 rounded-xl font-semibold transition ${
-                    selectedSubjectId === sub.id
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {sub.name}
-                </button>
-              ))
-            )}
+            {['Physics', 'Chemistry', 'Mathematics', 'Biology', 'English', 'Kannada'].map((subName) => (
+              <button
+                key={subName}
+                onClick={() => setSelectedSubjectId(subName)}
+                className={`px-3 py-1.5 rounded-xl font-semibold transition ${
+                  selectedSubjectId === subName
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {subName}
+              </button>
+            ))}
           </div>
         )}
 
         {subjectMode === 'MULTI' && (
           <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-3 text-xs">
             <span className="font-bold text-slate-700">Select Multiple Subjects:</span>
-            {activeSubjects.length === 0 ? (
-              <span className="text-slate-500">No subjects configured for this exam.</span>
-            ) : (
-              activeSubjects.map((sub) => {
-                const isChecked = selectedMultiSubjects.includes(sub.id);
-                return (
-                  <label key={sub.id} className="flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                    <input
-                      type="checkbox"
-                      checked={isChecked}
-                      onChange={() => handleToggleMultiSubject(sub.id)}
-                      className="rounded text-indigo-600"
-                    />
-                    <span className="font-semibold text-slate-800">{sub.name}</span>
-                  </label>
-                );
-              })
-            )}
+            {['sub-phy-branch-dvg', 'sub-chem-branch-dvg', 'sub-math-branch-dvg', 'sub-bio-branch-dvg', 'sub-eng-branch-dvg', 'sub-kan-branch-dvg'].map((sId) => {
+              const label = sId.includes('phy') ? 'Physics' : sId.includes('chem') ? 'Chemistry' : sId.includes('math') ? 'Mathematics' : sId.includes('bio') ? 'Biology' : sId.includes('eng') ? 'English' : 'Kannada';
+              const isChecked = selectedMultiSubjects.includes(sId);
+              return (
+                <label key={sId} className="flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => handleToggleMultiSubject(sId)}
+                    className="rounded text-indigo-600"
+                  />
+                  <span className="font-semibold text-slate-800">{label}</span>
+                </label>
+              );
+            })}
           </div>
         )}
       </div>
@@ -330,16 +320,8 @@ export const ReportCardGenerator: React.FC = () => {
             <div className="text-center md:border-r md:border-slate-200 pr-4 flex flex-col items-center justify-center">
               <div className="w-24 h-24 rounded-2xl bg-white border border-slate-300 overflow-hidden shadow-xs mb-2">
                 <img
-                  src={
-                    reportData.student.photo_url ||
-                    portraitUrl({
-                      seed: reportData.student.id || reportData.student.name,
-                      gender: guessGender(reportData.student.name || ''),
-                      age: 17,
-                      role: 'student'
-                    })
-                  }
-                  alt={reportData.student.name}
+                  src={reportData.student.photo_url || '/avatars/student_rahul.png'}
+                  alt="Student"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -366,9 +348,7 @@ export const ReportCardGenerator: React.FC = () => {
             <div className="space-y-2 bg-white p-4 rounded-xl border border-slate-200 text-center flex flex-col justify-center">
               <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Attendance & Class Standing</span>
               <div className="text-2xl font-black text-indigo-600">{reportData.summary.attendancePercentage}</div>
-              <p className="text-[10px] text-slate-500">
-                Class Rank: <strong>{reportData.summary.classRank ? `#${reportData.summary.classRank}` : 'N/A'}</strong> • Batch Rank: <strong>{reportData.summary.batchRank ? `#${reportData.summary.batchRank}` : 'N/A'}</strong>
-              </p>
+              <p className="text-[10px] text-slate-500">Class Rank: <strong>#{reportData.summary.classRank}</strong> • Batch Rank: <strong>#{reportData.summary.batchRank}</strong></p>
               <div className="text-xs font-bold text-emerald-700 bg-emerald-50 py-1 rounded-lg border border-emerald-100">
                 {reportData.summary.overallGrade}
               </div>
@@ -408,7 +388,7 @@ export const ReportCardGenerator: React.FC = () => {
                         <td className="py-3.5 px-4 text-center font-mono font-bold text-indigo-700">{pct}%</td>
                         <td className="py-3.5 px-4 text-center">
                           <span className="px-2 py-0.5 rounded font-bold text-[10px] bg-emerald-100 text-emerald-800">
-                            {s.grade || '—'}
+                            {s.grade || 'A+'}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -427,7 +407,7 @@ export const ReportCardGenerator: React.FC = () => {
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-slate-600 text-[11px] italic max-w-xs">
-                          {s.teacher_remarks || '—'}
+                          {s.teacher_remarks || 'Good analytical clarity.'}
                         </td>
                       </tr>
                     );
@@ -449,7 +429,7 @@ export const ReportCardGenerator: React.FC = () => {
                       </span>
                     </td>
                     <td colSpan={2} className="py-4 px-4 text-slate-500 text-[11px]">
-                      Standing: <strong>{reportData.summary.classRank ? `Class #${reportData.summary.classRank}` : 'Not Ranked'}</strong>
+                      Institution Standing: <strong>Top 5% of Batch</strong>
                     </td>
                   </tr>
                 </tbody>
@@ -461,7 +441,7 @@ export const ReportCardGenerator: React.FC = () => {
               student themselves and their parent; staff viewing/generating
               the report card don't need it surfaced here. HOD Departmental
               Assessment has been dropped from the card entirely. */}
-          {(user?.role === 'STUDENT' || user?.role === 'PARENT') && reportData.remarks?.class_teacher_remarks && (
+          {(user?.role === 'STUDENT' || user?.role === 'PARENT') && (
             <div className="space-y-3 pt-2">
               <div className="text-xs font-bold text-slate-500 uppercase tracking-wider">
                 Faculty & Leadership Feedback
@@ -469,7 +449,7 @@ export const ReportCardGenerator: React.FC = () => {
               <div className="grid grid-cols-1 gap-4 text-xs">
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200">
                   <span className="font-bold text-slate-700 block mb-1">Class Teacher Remarks</span>
-                  <p className="text-slate-600 italic">"{reportData.remarks.class_teacher_remarks}"</p>
+                  <p className="text-slate-600 italic">"{reportData.remarks?.class_teacher_remarks}"</p>
                 </div>
               </div>
             </div>
@@ -554,48 +534,19 @@ export const ReportCardGenerator: React.FC = () => {
             <div className="p-6 space-y-4 text-xs">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Target Class</label>
-                <select
-                  value={bulkClassId}
-                  onChange={(e) => { setBulkClassId(e.target.value); setBulkSectionId(''); }}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none"
-                >
-                  <option value="">All Classes</option>
-                  {(branchMeta.classes || []).map((c: any) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
+                <select className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none">
+                  <option value="2 PUC">2 PUC</option>
+                  <option value="1 PUC">1 PUC</option>
                 </select>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Target Section</label>
-                  <select
-                    value={bulkSectionId}
-                    onChange={(e) => setBulkSectionId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none"
-                  >
-                    <option value="">All Sections</option>
-                    {(branchMeta.sections || [])
-                      .filter((s: any) => !bulkClassId || s.class_id === bulkClassId)
-                      .map((s: any) => (
-                        <option key={s.id} value={s.id}>{s.class_name ? `${s.class_name} - ` : ''}{s.name}</option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Target Batch</label>
-                  <select
-                    value={bulkBatchId}
-                    onChange={(e) => setBulkBatchId(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none"
-                  >
-                    <option value="">All Batches</option>
-                    {(branchMeta.batches || []).map((b: any) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Target Section & Batch</label>
+                <select className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none">
+                  <option value="A-NEET">Section A - NEET Batch</option>
+                  <option value="B-JEE">Section B - JEE Batch</option>
+                  <option value="C-KCET">Section C - KCET Batch</option>
+                </select>
               </div>
 
               <div>

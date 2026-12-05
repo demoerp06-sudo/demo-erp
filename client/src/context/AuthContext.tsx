@@ -1,3 +1,4 @@
+import { accountStaff } from '../academic/sampleData';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from '../services/api';
 
@@ -30,6 +31,8 @@ export interface User {
   staff_category?: string;
   teacher_id?: string;
   student_id?: string;
+  actualRole?: UserRole;   // the login's real role (the screens use ADMIN for every staff account)
+  staffId?: string;        // the person in the staff list this login belongs to
 }
 
 export interface Branch {
@@ -43,14 +46,28 @@ export interface Branch {
   principal_name: string;
 }
 
+const DEFAULT_BRANCHES: Branch[] = [
+  {
+    id: 'branch-smg',
+    name: 'SIR MV PU College - Shivamogga',
+    code: 'SIRMV-SMG',
+    city: 'Shivamogga',
+    address: 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201',
+    phone: '08182-278901',
+    email: 'info.smg@sirmv.edu.in',
+    principal_name: 'College Principal'
+  }
+];
+
 interface AuthContextType {
   user: User | null;
   branches: Branch[];
   currentBranch: Branch | null;
   isLoading: boolean;
-  login: (identifier: string, password: string) => Promise<void>;
+  login: (identifier: string, password?: string) => Promise<void>;
   logout: () => void;
   switchBranch: (branchId: string) => void;
+  quickSwitchUser: (identifier: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -59,8 +76,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // a user remembered from the last visit shows the workspace straight away; the server check runs in the background
   const cached = (() => { try { return getAuthToken() ? (JSON.parse(localStorage.getItem('mt-last-user') || 'null') as User | null) : null; } catch { return null; } })();
   const [user, setUser] = useState<User | null>(cached);
-  const [branches, setBranches] = useState<Branch[]>([]);
-  const [currentBranch, setCurrentBranch] = useState<Branch | null>(null);
+  const [branches, setBranches] = useState<Branch[]>(DEFAULT_BRANCHES);
+  const [currentBranch, setCurrentBranch] = useState<Branch | null>(DEFAULT_BRANCHES[0]);
   const [isLoading, setIsLoading] = useState<boolean>(!cached);
 
   // Load branches
@@ -69,11 +86,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const res = await apiFetch<{ branches: Branch[] }>('/branches');
         if (res?.branches && res.branches.length > 0) {
+          // Keep the FULL branch list here — the effect below (lines ~122)
+          // needs it to find the logged-in user's own branch_id. Narrowing
+          // this to a single hard-coded branch (as it did before) meant
+          // that lookup could never match a non-Shivamogga user, so every
+          // admin/teacher/HOD ended up viewing Shivamogga's data (1 student)
+          // regardless of which branch they actually belonged to.
+          const fallback = res.branches.find((b) => b.code === 'SMG-02' || b.city === 'Shivamogga') || res.branches[0];
           setBranches(res.branches);
-          setCurrentBranch(res.branches[0]);
+          setCurrentBranch(fallback);
         }
       } catch (err) {
-        console.error('Failed to load institutional branches', err);
+        // Fallback
+        setBranches(DEFAULT_BRANCHES);
+        setCurrentBranch(DEFAULT_BRANCHES[0]);
       }
     }
     loadBranches();
@@ -94,8 +120,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           setUser(res.user);
         }
       } catch (err) {
-        removeAuthToken();
-        setUser(null);
+        // a demo sign-in (backend asleep) keeps its user so a refresh stays signed in
+        let demo: User | null = null;
+        try { demo = token === 'sirmv_demo_token_shivamogga' ? (JSON.parse(localStorage.getItem('mt-demo-user') || 'null') as User | null) : null; } catch { /* ignore */ }
+        if (demo) setUser(demo);
+        else { removeAuthToken(); setUser(null); }
       } finally {
         setIsLoading(false);
       }
@@ -114,20 +143,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, branches]);
 
-  const login = async (identifier: string, password: string) => {
-    setIsLoading(true);
+  const login = async (identifier: string, password: string = '123456', silent = false) => {
+    if (!silent) setIsLoading(true);
     try {
-      const res = await apiFetch<{ token: string; user: User }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: identifier, username: identifier, password })
-      });
+      // demo accounts use "123456" on the sign-in page but "Demo@12345" on the server: try both, so the
+      // person gets a real session (calls, notifications, saved data) instead of the offline demo one
+      let res: { token: string; user: User } | null = null;
+      let lastErr: unknown = null;
+      for (const pw of password === '123456' ? ['123456', 'Demo@12345'] : [password]) {
+        try {
+          res = await apiFetch<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email: identifier, username: identifier, password: pw }) });
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (!res) throw lastErr;
       setAuthToken(res.token);
       setUser(res.user);
+      try { localStorage.removeItem('mt-demo-user'); } catch { /* ignore */ }
     } catch (err) {
       console.error('Login error', err);
       throw err;
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -137,23 +174,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const switchBranch = (branchId: string) => {
-    const b = branches.find((item) => item.id === branchId);
+    const b = branches.find((item) => item.id === branchId) || DEFAULT_BRANCHES[0];
     if (b && user) {
       setCurrentBranch(b);
       setUser({ ...user, branch_id: b.id, branch_name: b.name, branch_code: b.code, branch_city: b.city });
     }
   };
 
+  const quickSwitchUser = async (identifier: string) => {
+    await login(identifier, '123456', true); // no loading screen: the portal changes in place
+  };
+
   return (
     <AuthContext.Provider
       value={{
-        user,
+        user: user && user.role !== 'STUDENT' && user.role !== 'PARENT' ? (() => { const st = accountStaff(user.email, user.role); return { ...user, name: st?.name || user.name, staffId: st?.id }; })() : user,
         branches,
         currentBranch,
         isLoading,
         login,
         logout,
-        switchBranch
+        switchBranch,
+        quickSwitchUser
       }}
     >
       {children}

@@ -1,211 +1,99 @@
-import React, { useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
-import { apiFetch } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { Avatar, Card, Chip, Empty, PageHead } from './ui';
-import { guessGender } from '../utils/userPortrait';
+import React, { useMemo } from 'react';
+import { Trophy } from 'lucide-react';
+import { allSections, getStandards, getStudents, sectionResults } from './sampleData';
+import { Avatar, Card, Chip, PageHead, TabBar } from './ui';
+import { usePS } from './persist';
 
-interface LeaderRow {
-  student_id: string;
-  name: string;
-  register_number: string;
-  photo_url?: string | null;
-  class_id: string;
-  class_name: string;
-  section_id: string;
-  section_name: string;
-  batch_id: string;
-  batch_name: string;
-  exams_count: number;
-  total_obtained: number;
-  total_max: number;
-  percentage: number;
-  rank: number;
-}
+// College-wide leaderboard built from the same test results every other screen uses.
+const STREAMS = ['PCMB', 'PCMC'];
+const TABS = ['Class', 'Sections', 'NEET', 'JEE', 'KCET'];
+const EXAMS = ['NEET', 'JEE', 'KCET'];
 
-export const LeaderboardAcademic: React.FC<{ onExit: () => void }> = ({ onExit }) => {
-  const { currentBranch } = useAuth();
-  const branchId = currentBranch?.id || '';
+export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[] }> = ({ onExit, only }) => {
+  const [std, setStd] = usePS<string>('leaderboard', 'std', 'All');
+  const [stream, setStream] = usePS<string>('leaderboard', 'stream', 'PCMB');
+  const [tab, setTab] = usePS<string>('leaderboard', 'tab', 'Class');
+  const [secId, setSecId] = usePS<string>('leaderboard', 'sec', '');
+  const standards = getStandards();
+  const mine = useMemo(() => allSections().filter((s) => !only || only.includes(s.id)), [only]);
+  const sectionList = mine.filter((s) => std === 'All' || s.std === std);
+  const activeSec = sectionList.find((s) => s.id === secId) ?? sectionList[0];
 
-  const [meta, setMeta] = useState<any>({ classes: [], sections: [], batches: [] });
-  const [exams, setExams] = useState<any[]>([]);
-  const [rows, setRows] = useState<LeaderRow[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const [classId, setClassId] = useState('ALL');
-  const [sectionId, setSectionId] = useState('ALL');
-  const [batchId, setBatchId] = useState('ALL');
-  const [examId, setExamId] = useState('ALL');
-
-  useEffect(() => {
-    if (!branchId) return;
-    Promise.all([
-      apiFetch<any>(`/branches/${branchId}/meta`).catch(() => ({ classes: [], sections: [], batches: [] })),
-      apiFetch<any>(`/reports/exams?branch_id=${branchId}`).catch(() => ({ exams: [] }))
-    ]).then(([m, ex]) => {
-      setMeta(m);
-      setExams(ex.exams || []);
+  const rows = useMemo(() => {
+    const inScope = (s: ReturnType<typeof allSections>[number]) => {
+      if (std !== 'All' && s.std !== std) return false;
+      if (tab === 'Class') return s.stream === stream;
+      if (tab === 'Sections') return s.id === activeSec?.id;
+      return s.batch.toUpperCase().includes(tab);
+    };
+    const secs = mine.filter(inScope);
+    const list = secs.flatMap((sec) => {
+      const res = sectionResults(sec.id);
+      return getStudents(sec.id).filter((s) => s.active).map((st) => {
+        const t = res.get(st.id) || [];
+        const n = t.length || 1;
+        const marks = t.reduce((a, x) => a + x.marks, 0);
+        const max = t.reduce((a, x) => a + x.max, 0) || 1;
+        const qs = t.reduce((a, x) => a + x.correct + x.wrong + x.skipped, 0);
+        const mins = t.reduce((a, x) => a + x.mins, 0) || 1;
+        return {
+          st, sec, marks, tests: t.length,
+          percent: (marks / max) * 100,
+          accuracy: t.reduce((a, x) => a + x.accuracy, 0) / n,
+          percentile: t.reduce((a, x) => a + x.percentile, 0) / n,
+          speed: Math.round((qs / mins) * 60),
+        };
+      });
     });
-  }, [branchId]);
+    return list.sort((a, b) => b.percent - a.percent);
+  }, [std, stream, tab, mine, activeSec]);
 
-  useEffect(() => {
-    if (!branchId) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    const qs = new URLSearchParams({ branch_id: branchId });
-    if (classId !== 'ALL') qs.set('class_id', classId);
-    if (sectionId !== 'ALL') qs.set('section_id', sectionId);
-    if (batchId !== 'ALL') qs.set('batch_id', batchId);
-    if (examId !== 'ALL') qs.set('exam_id', examId);
-
-    apiFetch<{ leaderboard: LeaderRow[] }>(`/reports/leaderboard?${qs}`)
-      .then((res) => { if (!cancelled) setRows(res.leaderboard || []); })
-      .catch(() => { if (!cancelled) setRows([]); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [branchId, classId, sectionId, batchId, examId]);
-
-  const filteredSections = (meta.sections || []).filter((s: any) => classId === 'ALL' || s.class_id === classId);
-  const top3 = rows.slice(0, 3);
-
-  const exportCsv = () => {
-    const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const body = [
-      ['Rank', 'Name', 'Register No', 'Class', 'Section', 'Batch', 'Exams', 'Marks Obtained', 'Max Marks', 'Percentage %'],
-      ...rows.map((r) => [r.rank, r.name, r.register_number, r.class_name, r.section_name, r.batch_name, r.exams_count, r.total_obtained, r.total_max, r.percentage])
-    ].map((row) => row.map(csvCell).join(',')).join('\n');
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8' }));
-    a.download = `leaderboard-${currentBranch?.code || 'branch'}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
-
+  const f = (v: number, d = 2) => v.toFixed(d);
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead
-        title="Student Leaderboard"
-        sub={`${currentBranch?.name || ''} · Overall rank by recorded exam percentage`}
-        onBack={onExit}
-        right={rows.length > 0 ? (
-          <button onClick={exportCsv} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 hover:border-[#a3161b] hover:text-[#a3161b]">
-            <Download className="w-3.5 h-3.5" /> Export
-          </button>
-        ) : undefined}
-      />
-
-      <div className="flex flex-wrap gap-1.5 items-center">
-        <Chip active={classId === 'ALL'} onClick={() => { setClassId('ALL'); setSectionId('ALL'); }}>All classes</Chip>
-        {(meta.classes || []).map((c: any) => (
-          <Chip key={c.id} active={classId === c.id} onClick={() => { setClassId(c.id); setSectionId('ALL'); }}>{c.name}</Chip>
-        ))}
-
-        <select
-          value={sectionId}
-          onChange={(e) => setSectionId(e.target.value)}
-          className="ml-auto px-3 py-1.5 rounded-xl border border-[#ded9cf] bg-white text-xs text-slate-700"
-        >
-          <option value="ALL">All sections</option>
-          {filteredSections.map((s: any) => (
-            <option key={s.id} value={s.id}>{s.class_name ? `${s.class_name} - ` : ''}{s.name}</option>
-          ))}
-        </select>
-
-        <select
-          value={batchId}
-          onChange={(e) => setBatchId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-[#ded9cf] bg-white text-xs text-slate-700"
-        >
-          <option value="ALL">All batches</option>
-          {(meta.batches || []).map((b: any) => (
-            <option key={b.id} value={b.id}>{b.name}</option>
-          ))}
-        </select>
-
-        <select
-          value={examId}
-          onChange={(e) => setExamId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-[#ded9cf] bg-white text-xs text-slate-700"
-        >
-          <option value="ALL">All examinations</option>
-          {exams.map((ex: any) => (
-            <option key={ex.id} value={ex.id}>{ex.name}</option>
-          ))}
-        </select>
+      <PageHead title="Leaderboard" sub={`SIR MV PU College · ${rows.length} students · all tests so far`} onBack={onExit} right={<Trophy className="w-6 h-6 text-[#c28535]" />} />
+      <TabBar items={TABS} value={tab} onChange={setTab} />
+      <div className="flex flex-wrap items-center gap-2">
+        {['All', ...standards.map((s) => s.id)].map((id) => <Chip key={id} active={std === id} onClick={() => setStd(id)}>{id === 'All' ? 'All classes' : standards.find((s) => s.id === id)!.label}</Chip>)}
+        {tab === 'Class' && (
+          <select value={stream} onChange={(e) => setStream(e.target.value)} className="ml-auto bg-[#a3161b] text-white text-xs font-bold rounded-lg px-3 py-2 outline-none" aria-label="Stream">
+            {STREAMS.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+        )}
       </div>
-
-      {!loading && top3.length > 0 && (
-        <div className="grid sm:grid-cols-3 gap-3">
-          {top3.map((r, i) => (
-            <div key={r.student_id} className={`rounded-2xl border p-4 bg-white flex items-center gap-3 ${i === 0 ? 'border-[#d9a85a] bg-[#fffaf0]' : 'border-[#ece4da]'}`}>
-              <span className={`w-8 h-8 rounded-full inline-flex items-center justify-center text-xs font-extrabold ${i === 0 ? 'bg-[#d9a85a] text-[#4a0709]' : 'bg-[#f3ede6] text-slate-700'}`}>#{r.rank}</span>
-              <Avatar
-                name={r.name}
-                src={r.photo_url || undefined}
-                pid={r.student_id}
-                person={{ seed: r.student_id, gender: guessGender(r.name), age: 17, role: 'student' }}
-                size={42}
-              />
-              <div className="min-w-0 flex-1">
-                <b className="block text-sm text-slate-900 truncate">{r.name}</b>
-                <span className="text-[11px] text-slate-500">{r.class_name} - {r.section_name} · {r.batch_name}</span>
-              </div>
-              <b className="text-lg text-[#a3161b] tabular-nums">{r.percentage}%</b>
-            </div>
-          ))}
+      {tab === 'Sections' && (
+        <div className="flex flex-wrap gap-2">
+          {sectionList.map((s) => <Chip key={s.id} active={activeSec?.id === s.id} onClick={() => setSecId(s.id)}>{s.title}</Chip>)}
+          {sectionList.length === 0 && <p className="text-xs text-slate-500">No sections in this class.</p>}
         </div>
       )}
-
-      <Card>
-        {loading ? (
-          <Empty text="Loading leaderboard…" />
-        ) : rows.length === 0 ? (
-          <Empty text="No exam marks recorded for this selection yet." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-xs">
-              <thead>
-                <tr className="text-left text-slate-500 border-b border-[#f0ebe4]">
-                  <th className="py-2 pr-3 w-12">Rank</th>
-                  <th className="pr-3">Student</th>
-                  <th className="pr-3">Class</th>
-                  <th className="pr-3">Batch</th>
-                  <th className="pr-3 text-right">Exams</th>
-                  <th className="pr-3 text-right">Marks</th>
-                  <th className="text-right">Score %</th>
+      {EXAMS.includes(tab) && <p className="text-xs text-slate-500">Students in {tab} batches, ranked across their sections.</p>}
+      <Card className="!p-0 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm text-center">
+            <thead>
+              <tr className="bg-[#f3e4e0] text-[#5a1d1d] text-xs font-bold">
+                {['Rank', 'Student', 'Roll', 'Marks', 'Tests', 'Percentage', 'Accuracy', 'Percentile', 'Speed'].map((h, i) => <th key={h} className={`py-3 px-3 ${i === 1 ? 'text-left' : ''}`}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={r.st.id} className={`border-t border-[#f0ebe4] ${i % 2 ? 'bg-[#fcf6f3]' : 'bg-white'}`}>
+                  <td className="py-2.5 px-3 font-semibold text-slate-700">{i + 1}</td>
+                  <td className="px-3 text-left"><span className="inline-flex items-center gap-2.5"><Avatar name={r.st.name} pid={r.st.id} size={34} /><span><b className="block text-[13px] text-slate-900">{r.st.name}</b><span className="text-[10px] text-slate-500">{r.sec.title}</span></span></span></td>
+                  <td className="px-3 text-slate-600">{r.st.roll}</td>
+                  <td className="px-3">{Math.round(r.marks)}</td>
+                  <td className="px-3">{r.tests}</td>
+                  <td className="px-3 font-semibold">{f(r.percent)}%</td>
+                  <td className="px-3">{f(r.accuracy)}%</td>
+                  <td className="px-3">{f(r.percentile, 1)}%</td>
+                  <td className="px-3 whitespace-nowrap">{r.speed} Q/H</td>
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.student_id} className="border-b border-[#f7f2ec] hover:bg-[#fffaf8]">
-                    <td className="py-2.5 pr-3 font-bold text-slate-500 tabular-nums">#{r.rank}</td>
-                    <td className="pr-3 flex items-center gap-2.5 py-2">
-                      <Avatar
-                        name={r.name}
-                        src={r.photo_url || undefined}
-                        pid={r.student_id}
-                        person={{ seed: r.student_id, gender: guessGender(r.name), age: 17, role: 'student' }}
-                        size={30}
-                      />
-                      <div>
-                        <b className="text-slate-900">{r.name}</b>
-                        <span className="block text-[10px] text-slate-500 font-mono">{r.register_number}</span>
-                      </div>
-                    </td>
-                    <td className="pr-3">{r.class_name} - {r.section_name}</td>
-                    <td className="pr-3">{r.batch_name}</td>
-                    <td className="pr-3 text-right tabular-nums text-slate-600">{r.exams_count}</td>
-                    <td className="pr-3 text-right tabular-nums text-slate-700">{r.total_obtained} / {r.total_max}</td>
-                    <td className="text-right font-bold text-[#a3161b] tabular-nums">{r.percentage}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              ))}
+              {rows.length === 0 && <tr><td colSpan={9} className="py-10 text-slate-500">No students in this selection.</td></tr>}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </div>
   );

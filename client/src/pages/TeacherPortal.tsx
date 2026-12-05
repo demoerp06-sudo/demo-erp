@@ -88,8 +88,8 @@ export const TeacherPortal: React.FC = () => {
               </span>
             </div>
             <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-              Emp ID: <span className="font-mono text-slate-800 font-bold">{profile?.employee_id || '—'}</span> •{' '}
-              {profile?.department_name || 'Department unassigned'} • {profile?.branch_name || brandCampus()}
+              Emp ID: <span className="font-mono text-slate-800 font-bold">{profile?.employee_id || 'EMP-PHY-002'}</span> •{' '}
+              {profile?.department_name || 'Physics'} • {profile?.branch_name || brandCampus()}
             </p>
           </div>
         </div>

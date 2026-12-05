@@ -37,7 +37,7 @@ def get_pool() -> ConnectionPool:
                 if not url:
                     raise RuntimeError('DATABASE_URL is not defined in environment variables.')
                 local = bool(re.search(r'localhost|127\.0\.0\.1|sslmode=disable', url, re.I))
-                kwargs = {'row_factory': dict_row}
+                kwargs = {'row_factory': dict_row, 'prepare_threshold': None}  # None: safe behind Supabase/PgBouncer pooler
                 if not local and 'sslmode' not in url:
                     kwargs['sslmode'] = 'require'
                 _pool = ConnectionPool(

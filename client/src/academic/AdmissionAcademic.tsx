@@ -1,317 +1,155 @@
-import React, { useEffect, useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
-import { apiFetch } from '../services/api';
-import { useAuth } from '../context/AuthContext';
-import { showToast } from '../utils/toast';
+import React, { useMemo, useState } from 'react';
+import { Plus, X, Search } from 'lucide-react';
 import { Avatar, Card, Chip, Empty, PageHead, Pill, StatCard } from './ui';
-import { guessGender } from '../utils/userPortrait';
+import { usePS } from './persist';
 
-const ADMISSION_LABEL: Record<string, string> = {
-  '1ST_PU': '1st PU',
-  '2ND_PU': '2nd PU',
-  'LONG_TERM': 'Long Term'
+type Stage = 'Enquiry' | 'Applied' | 'Documents verified' | 'Seat offered' | 'Fee paid' | 'Admitted' | 'Rejected';
+const STAGES: Stage[] = ['Enquiry', 'Applied', 'Documents verified', 'Seat offered', 'Fee paid', 'Admitted'];
+const STREAMS = ['PCMB', 'PCMC', 'PCME', 'LT - PCMB'];
+const CLASSES = ['1st PUC', '2nd PUC', 'Long term'];
+const SEATS: Record<string, number> = { '1st PUC': 160, '2nd PUC': 140, 'Long term': 60 };
+
+interface Applicant { id: string; name: string; gender: 'Male' | 'Female'; parent: string; phone: string; sslc: number; board: string; cls: string; stream: string; stage: Stage; applied: string; hostel: boolean; source: string; note: string }
+
+const FM = ['Adithya', 'Rahul', 'Karthik', 'Manoj', 'Pranav', 'Harsha', 'Naveen', 'Sachin', 'Darshan', 'Varun', 'Chetan', 'Mohith', 'Yashwanth', 'Sumanth', 'Abhishek', 'Rohan', 'Tejas', 'Nikhil', 'Vinay', 'Shreyas'];
+const FF = ['Ananya', 'Divya', 'Meghana', 'Pooja', 'Shreya', 'Keerthi', 'Nandini', 'Sneha', 'Bhavana', 'Chaitra', 'Deepika', 'Harshitha', 'Kavya', 'Lakshmi', 'Namratha', 'Rakshitha', 'Sahana', 'Tejaswini', 'Vaishnavi', 'Spoorthi'];
+const LN = ['Gowda', 'Naik', 'Shetty', 'Hegde', 'Patil', 'Reddy', 'Bhat', 'Rao', 'Kumar', 'Murthy', 'Prasad', 'Acharya'];
+const BOARDS = ['State (SSLC)', 'State (SSLC)', 'CBSE', 'ICSE', 'State (SSLC)'];
+const SOURCES = ['Walk-in', 'School visit', 'Referral', 'Website', 'Scholarship test', 'Hoarding / ad'];
+const TOWNS = ['Shivamogga', 'Bhadravathi', 'Sagara', 'Thirthahalli', 'Shikaripura', 'Hosanagara', 'Davanagere', 'Chitradurga'];
+
+const mulberry = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+
+const baseApplicants = (): Applicant[] => {
+  const r = mulberry(2026);
+  const w: Stage[] = ['Enquiry', 'Enquiry', 'Applied', 'Applied', 'Applied', 'Documents verified', 'Documents verified', 'Seat offered', 'Fee paid', 'Admitted', 'Admitted', 'Admitted', 'Rejected'];
+  return Array.from({ length: 72 }, (_, i) => {
+    const female = r() < 0.48; const first = (female ? FF : FM)[Math.floor(r() * 20)]; const last = LN[Math.floor(r() * LN.length)];
+    const day = 1 + Math.floor(r() * 28); const mo = 3 + Math.floor(r() * 3);
+    const stage = w[Math.floor(r() * w.length)];
+    return {
+      id: `ADM-${2601 + i}`, name: `${first} ${last}`, gender: female ? 'Female' : 'Male', parent: `${FM[Math.floor(r() * 20)]} ${last}`,
+      phone: `9${Math.floor(r() * 900000000 + 100000000)}`, sslc: Math.round((62 + r() * 36) * 10) / 10, board: BOARDS[Math.floor(r() * BOARDS.length)],
+      cls: r() < 0.62 ? '1st PUC' : r() < 0.8 ? '2nd PUC' : 'Long term', stream: STREAMS[Math.floor(r() * STREAMS.length)], stage,
+      applied: `2026-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`, hostel: r() < 0.55, source: SOURCES[Math.floor(r() * SOURCES.length)],
+      note: stage === 'Rejected' ? 'Did not meet the minimum SSLC percentage for the chosen stream' : stage === 'Seat offered' ? 'Waiting for fee payment · offer valid for 7 days' : `From ${TOWNS[Math.floor(r() * TOWNS.length)]}`,
+    };
+  });
 };
 
+const tone = (s: Stage): 'green' | 'red' | 'amber' | 'grey' | 'gold' => s === 'Admitted' ? 'green' : s === 'Rejected' ? 'red' : s === 'Fee paid' ? 'gold' : s === 'Seat offered' ? 'amber' : 'grey';
+const T = 'admission';
+
 export const AdmissionAcademic: React.FC<{ onExit: () => void }> = ({ onExit }) => {
-  const { currentBranch } = useAuth();
-  const branchId = currentBranch?.id || '';
+  const [extra, setExtra] = useState<Applicant[]>(() => { try { return JSON.parse(localStorage.getItem('mt-adm-new') || '[]'); } catch { return []; } });
+  const [over, setOver] = useState<Record<string, Stage>>(() => { try { return JSON.parse(localStorage.getItem('mt-adm-stage') || '{}'); } catch { return {}; } });
+  const [stage, setStage] = usePS<string>(T, 'stage', 'All');
+  const [cls, setCls] = usePS<string>(T, 'cls', 'All');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState<Applicant | null>(null);
+  const [adding, setAdding] = useState(false);
 
-  const [students, setStudents] = useState<any[]>([]);
-  const [meta, setMeta] = useState<any>({ classes: [], sections: [], batches: [] });
-  const [loading, setLoading] = useState(true);
-  const [filterType, setFilterType] = useState('ALL');
-  const [queryText, setQueryText] = useState('');
-  const [showNew, setShowNew] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const all = useMemo(() => [...extra, ...baseApplicants()].map((a) => ({ ...a, stage: over[a.id] || a.stage })), [extra, over]);
+  const shown = all.filter((a) => (stage === 'All' || a.stage === stage) && (cls === 'All' || a.cls === cls) && (!q || `${a.name} ${a.parent} ${a.id}`.toLowerCase().includes(q.toLowerCase())));
+  const count = (s: Stage) => all.filter((a) => a.stage === s).length;
+  const admitted = (c: string) => all.filter((a) => a.cls === c && (a.stage === 'Admitted' || a.stage === 'Fee paid')).length;
 
-  const [form, setForm] = useState({
-    name: '',
-    register_number: '',
-    class_id: '',
-    section_id: '',
-    batch_id: '',
-    admission_type: '1ST_PU',
-    residence_status: 'NON_RESIDENT',
-    gender: 'Male',
-    phone: '',
-    parent_name: '',
-    parent_phone: ''
-  });
-
-  const loadData = async () => {
-    if (!branchId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const [stdRes, metaRes] = await Promise.all([
-        apiFetch<any>(`/students?branch_id=${branchId}`),
-        apiFetch<any>(`/students/options/classes-batches?branch_id=${branchId}`)
-      ]);
-      setStudents(stdRes.students || []);
-      setMeta(metaRes || { classes: [], sections: [], batches: [] });
-      setForm((prev) => ({
-        ...prev,
-        class_id: prev.class_id || metaRes?.classes?.[0]?.id || '',
-        section_id: prev.section_id || metaRes?.sections?.[0]?.id || '',
-        batch_id: prev.batch_id || metaRes?.batches?.[0]?.id || ''
-      }));
-    } catch (err) {
-      console.error('Failed to load admissions data', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => { loadData(); }, [branchId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    try {
-      await apiFetch('/students', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          branch_id: branchId,
-          is_hostelite: form.residence_status === 'RESIDENT'
-        })
-      });
-      showToast('Student admitted and enrolled successfully.', 'success');
-      setShowNew(false);
-      setForm({
-        name: '',
-        register_number: '',
-        class_id: meta.classes?.[0]?.id || '',
-        section_id: meta.sections?.[0]?.id || '',
-        batch_id: meta.batches?.[0]?.id || '',
-        admission_type: '1ST_PU',
-        residence_status: 'NON_RESIDENT',
-        gender: 'Male',
-        phone: '',
-        parent_name: '',
-        parent_phone: ''
-      });
-      loadData();
-    } catch (err: any) {
-      showToast(err.message || 'Failed to admit student', 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const filtered = students.filter((s) => {
-    const matchType = filterType === 'ALL' || (s.admission_type || '1ST_PU') === filterType;
-    const q = queryText.trim().toLowerCase();
-    const matchQuery =
-      !q ||
-      s.name?.toLowerCase().includes(q) ||
-      s.register_number?.toLowerCase().includes(q) ||
-      s.parent_name?.toLowerCase().includes(q);
-    return matchType && matchQuery;
-  });
-
-  const firstPu = students.filter((s) => (s.admission_type || '1ST_PU') === '1ST_PU').length;
-  const secondPu = students.filter((s) => s.admission_type === '2ND_PU').length;
-  const hostelCount = students.filter((s) => s.residence_status === 'RESIDENT' || s.is_hostelite === 1).length;
-  const availableSections = (meta.sections || []).filter((sec: any) => !form.class_id || sec.class_id === form.class_id);
+  const save = (key: string, v: unknown) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* ignore */ } };
+  const move = (a: Applicant, s: Stage) => { const next = { ...over, [a.id]: s }; setOver(next); save('mt-adm-stage', next); setOpen({ ...a, stage: s }); };
+  const nextStage = (s: Stage): Stage | null => { const i = STAGES.indexOf(s); return i >= 0 && i < STAGES.length - 1 ? STAGES[i + 1] : null; };
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead
-        title="Admissions & Enrollment"
-        sub={`${currentBranch?.name || ''} · Enrolled student admissions & batch placement`}
-        onBack={onExit}
-        right={
-          <button
-            onClick={() => setShowNew(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8c1216]"
-          >
-            <Plus className="w-4 h-4" /> Admit Student
-          </button>
-        }
-      />
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Total Enrolled" value={students.length} tone="slate" />
-        <StatCard label="1st PU Admissions" value={firstPu} tone="red" />
-        <StatCard label="2nd PU Admissions" value={secondPu} tone="gold" />
-        <StatCard label="Hostel Residents" value={hostelCount} tone="green" />
+      <PageHead title="Admission" sub="SIR MV PU College · 2026-27 intake · enquiries, applications and seats" onBack={onExit}
+        right={<button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-bold hover:bg-[#8f1218]"><Plus className="w-3.5 h-3.5" />New application</button>} />
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <StatCard label="Total applicants" value={all.length} tone="slate" />
+        <StatCard label="Awaiting documents" value={count('Applied')} tone="gold" />
+        <StatCard label="Seat offered" value={count('Seat offered')} tone="gold" />
+        <StatCard label="Admitted" value={count('Admitted')} tone="green" />
+        <StatCard label="Rejected" value={count('Rejected')} />
       </div>
-
+      <Card title="Seats filled">
+        <div className="grid sm:grid-cols-3 gap-4">
+          {CLASSES.map((c) => { const used = admitted(c); const pct = Math.min(100, Math.round((used / SEATS[c]) * 100)); return (
+            <div key={c}>
+              <div className="flex justify-between text-xs mb-1"><b className="text-slate-800">{c}</b><span className="text-slate-500">{used} of {SEATS[c]} seats</span></div>
+              <div className="h-2.5 rounded-full bg-[#f3ede6] overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-[#a3161b] to-[#c28535] transition-all duration-700" style={{ width: `${pct}%` }} /></div>
+            </div>); })}
+        </div>
+      </Card>
       <div className="flex flex-wrap items-center gap-2">
-        <Chip active={filterType === 'ALL'} onClick={() => setFilterType('ALL')}>All ({students.length})</Chip>
-        <Chip active={filterType === '1ST_PU'} onClick={() => setFilterType('1ST_PU')}>1st PU ({firstPu})</Chip>
-        <Chip active={filterType === '2ND_PU'} onClick={() => setFilterType('2ND_PU')}>2nd PU ({secondPu})</Chip>
-        <Chip active={filterType === 'LONG_TERM'} onClick={() => setFilterType('LONG_TERM')}>Long Term</Chip>
-
-        <label className="relative ml-auto min-w-[220px]">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-          <input
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Search student, register no, guardian…"
-            className="w-full pl-8 pr-3 py-1.5 bg-white border border-[#ded9cf] rounded-xl text-xs outline-none"
-          />
-        </label>
+        {['All', ...STAGES, 'Rejected'].map((s) => <Chip key={s} active={stage === s} onClick={() => setStage(s)}>{s === 'All' ? `All ${all.length}` : `${s} ${count(s as Stage)}`}</Chip>)}
       </div>
-
-      <Card>
-        {loading ? (
-          <Empty text="Loading admissions registry…" />
-        ) : filtered.length === 0 ? (
-          <Empty text="No enrolled admission records match the current filter." />
-        ) : (
+      <div className="flex flex-wrap items-center gap-2">
+        {['All', ...CLASSES].map((c) => <Chip key={c} active={cls === c} onClick={() => setCls(c)}>{c === 'All' ? 'All classes' : c}</Chip>)}
+        <label className="relative ml-auto"><Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-500" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or ID" className="pl-8 pr-3 py-2 text-xs bg-white border border-[#ded9cf] rounded-xl w-52 outline-none" /></label>
+      </div>
+      <Card className="!p-0 overflow-hidden">
+        {shown.length === 0 ? <Empty text="No applications match." /> : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead>
-                <tr className="text-left text-slate-500 border-b border-[#f0ebe4]">
-                  <th className="py-2 pr-3">Student</th>
-                  <th className="pr-3">Class & Section</th>
-                  <th className="pr-3">Batch</th>
-                  <th className="pr-3">Admission Type</th>
-                  <th className="pr-3">Residence</th>
-                  <th className="pr-3">Guardian</th>
-                </tr>
-              </thead>
+            <table className="w-full text-sm">
+              <thead><tr className="bg-[#f6efe6] text-[11px] text-slate-600 text-left"><th className="py-2.5 px-4">Applicant</th><th>ID</th><th>Class · stream</th><th>SSLC</th><th>Applied</th><th>Status</th></tr></thead>
               <tbody>
-                {filtered.map((s) => (
-                  <tr key={s.id} className="border-b border-[#f7f2ec] hover:bg-[#fffaf8]">
-                    <td className="py-2.5 pr-3 flex items-center gap-2.5">
-                      <Avatar
-                        name={s.name}
-                        src={s.photo_url || undefined}
-                        pid={s.id}
-                        person={{ seed: s.id, gender: guessGender(s.name), age: 17, role: 'student' }}
-                        size={32}
-                      />
-                      <div>
-                        <b className="text-slate-900 block">{s.name}</b>
-                        <span className="text-[10px] font-mono text-slate-500">{s.register_number}</span>
-                      </div>
-                    </td>
-                    <td className="pr-3">{s.class_name} - {s.section_name}</td>
-                    <td className="pr-3">{s.batch_name}</td>
-                    <td className="pr-3">
-                      <Pill tone="gold">{ADMISSION_LABEL[s.admission_type || '1ST_PU'] || s.admission_type || '1st PU'}</Pill>
-                    </td>
-                    <td className="pr-3">
-                      <Pill tone={s.residence_status === 'RESIDENT' || s.is_hostelite === 1 ? 'green' : 'grey'}>
-                        {s.residence_status === 'RESIDENT' || s.is_hostelite === 1 ? 'Hostel' : 'Day Scholar'}
-                      </Pill>
-                    </td>
-                    <td className="pr-3 text-slate-600">{s.parent_name || '—'}</td>
+                {shown.slice(0, 60).map((a) => (
+                  <tr key={a.id} onClick={() => setOpen(a)} className="border-t border-[#f3ede6] cursor-pointer hover:bg-[#fff8f4]">
+                    <td className="py-2 px-4"><span className="inline-flex items-center gap-2.5"><Avatar name={a.name} person={{ seed: a.id, gender: a.gender, age: 16, role: 'student' }} size={34} /><span><b className="block text-[13px] text-slate-900">{a.name}</b><span className="text-[11px] text-slate-500">Parent: {a.parent}</span></span></span></td>
+                    <td className="text-slate-600 text-xs">{a.id}</td><td className="text-xs text-slate-700">{a.cls} · {a.stream}</td><td className="text-xs">{a.sslc}%</td>
+                    <td className="text-xs text-slate-600">{new Date(a.applied).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</td><td><Pill tone={tone(a.stage)}>{a.stage}</Pill></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
+        {shown.length > 60 && <p className="text-[11px] text-slate-500 text-center py-2">Showing the first 60 of {shown.length}. Use search or filters to narrow down.</p>}
       </Card>
 
-      {showNew && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-[#ded9cf] space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-base">New Student Admission</h3>
-              <button onClick={() => setShowNew(false)} className="text-slate-500 hover:text-slate-800">
-                <X className="w-4 h-4" />
-              </button>
+      {open && (
+        <div className="fixed inset-0 z-[70] bg-black/45 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setOpen(null)}>
+          <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[88vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start gap-3">
+              <Avatar name={open.name} person={{ seed: open.id, gender: open.gender, age: 16, role: 'student' }} size={64} />
+              <div className="flex-1"><h3 className="font-bold text-lg text-slate-900 font-heading">{open.name}</h3><p className="text-xs text-slate-500">{open.id} · {open.cls} · {open.stream}</p><Pill tone={tone(open.stage)}>{open.stage}</Pill></div>
+              <button onClick={() => setOpen(null)} aria-label="Close"><X className="w-4 h-4 text-slate-500" /></button>
             </div>
-            <form onSubmit={handleSubmit} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  required
-                  placeholder="Student Full Name"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                />
-                <input
-                  required
-                  placeholder="Register Number"
-                  value={form.register_number}
-                  onChange={(e) => setForm({ ...form, register_number: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <select
-                  required
-                  value={form.class_id}
-                  onChange={(e) => setForm({ ...form, class_id: e.target.value, section_id: '' })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 outline-none"
-                >
-                  <option value="">Class</option>
-                  {(meta.classes || []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                <select
-                  required
-                  value={form.section_id}
-                  onChange={(e) => setForm({ ...form, section_id: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 outline-none"
-                >
-                  <option value="">Section</option>
-                  {availableSections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-                <select
-                  required
-                  value={form.batch_id}
-                  onChange={(e) => setForm({ ...form, batch_id: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 outline-none"
-                >
-                  <option value="">Batch</option>
-                  {(meta.batches || []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={form.admission_type}
-                  onChange={(e) => setForm({ ...form, admission_type: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                >
-                  <option value="1ST_PU">1st PU</option>
-                  <option value="2ND_PU">2nd PU</option>
-                  <option value="LONG_TERM">Long Term</option>
-                </select>
-                <select
-                  value={form.residence_status}
-                  onChange={(e) => setForm({ ...form, residence_status: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                >
-                  <option value="NON_RESIDENT">Day Scholar</option>
-                  <option value="RESIDENT">Hostel Resident</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  required
-                  placeholder="Guardian Name"
-                  value={form.parent_name}
-                  onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                />
-                <input
-                  required
-                  placeholder="Guardian Phone"
-                  value={form.parent_phone}
-                  onChange={(e) => setForm({ ...form, parent_phone: e.target.value })}
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowNew(false)} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold">
-                  Cancel
-                </button>
-                <button disabled={submitting} type="submit" className="px-4 py-2 rounded-xl bg-[#a3161b] text-white font-semibold disabled:opacity-50">
-                  {submitting ? 'Saving…' : 'Confirm Admission'}
-                </button>
-              </div>
-            </form>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+              {[['Parent', open.parent], ['Phone', open.phone], ['Board', open.board], ['SSLC / Class 10', `${open.sslc}%`], ['Hostel needed', open.hostel ? 'Yes' : 'No'], ['Heard about us', open.source], ['Applied on', new Date(open.applied).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })]].map(([k, v]) => <div key={k}><dt className="text-slate-500">{k}</dt><dd className="font-semibold text-slate-800">{v}</dd></div>)}
+            </dl>
+            <p className="text-xs text-slate-600 bg-[#fbf6ee] rounded-xl p-3">{open.note}</p>
+            <div className="flex flex-wrap gap-2">
+              {nextStage(open.stage) && <button onClick={() => move(open, nextStage(open.stage)!)} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-bold hover:bg-[#8f1218]">Move to “{nextStage(open.stage)}”</button>}
+              {open.stage !== 'Rejected' && open.stage !== 'Admitted' && <button onClick={() => move(open, 'Rejected')} className="px-4 py-2 rounded-xl bg-red-50 text-red-700 text-xs font-bold">Reject</button>}
+              {open.stage === 'Rejected' && <button onClick={() => move(open, 'Applied')} className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">Reopen</button>}
+            </div>
           </div>
         </div>
       )}
+
+      {adding && <AddForm onClose={() => setAdding(false)} onSave={(a) => { const next = [a, ...extra]; setExtra(next); save('mt-adm-new', next); setAdding(false); }} idNo={all.length + 2601} />}
+    </div>
+  );
+};
+
+const AddForm: React.FC<{ onClose: () => void; onSave: (a: Applicant) => void; idNo: number }> = ({ onClose, onSave, idNo }) => {
+  const [f, setF] = useState({ name: '', parent: '', phone: '', sslc: '', cls: '1st PUC', stream: 'PCMB', gender: 'Male', board: 'State (SSLC)', hostel: false });
+  const inp = 'w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-xs outline-none';
+  const ok = f.name.trim() && f.parent.trim() && /^\d{10}$/.test(f.phone) && Number(f.sslc) > 0 && Number(f.sslc) <= 100;
+  return (
+    <div className="fixed inset-0 z-[70] bg-black/45 flex items-center justify-center p-4" onClick={onClose}>
+      <form className="bg-white rounded-3xl w-full max-w-md p-5 space-y-3" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); if (!ok) return; onSave({ id: `ADM-${idNo}`, name: f.name.trim(), gender: f.gender as 'Male' | 'Female', parent: f.parent.trim(), phone: f.phone, sslc: Number(f.sslc), board: f.board, cls: f.cls, stream: f.stream, stage: 'Applied', applied: new Date().toISOString().slice(0, 10), hostel: f.hostel, source: 'Walk-in', note: 'Application received at the office' }); }}>
+        <div className="flex items-center justify-between"><h3 className="font-bold text-slate-900">New application</h3><button type="button" onClick={onClose} aria-label="Close"><X className="w-4 h-4 text-slate-500" /></button></div>
+        <input className={inp} placeholder="Student name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <input className={inp} placeholder="Parent name" value={f.parent} onChange={(e) => setF({ ...f, parent: e.target.value })} />
+        <div className="grid grid-cols-2 gap-2"><input className={inp} placeholder="Parent mobile (10 digits)" inputMode="numeric" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} /><input className={inp} placeholder="SSLC %" inputMode="decimal" value={f.sslc} onChange={(e) => setF({ ...f, sslc: e.target.value })} /></div>
+        <div className="grid grid-cols-3 gap-2">
+          <select className={inp} value={f.cls} onChange={(e) => setF({ ...f, cls: e.target.value })}>{CLASSES.map((c) => <option key={c}>{c}</option>)}</select>
+          <select className={inp} value={f.stream} onChange={(e) => setF({ ...f, stream: e.target.value })}>{STREAMS.map((c) => <option key={c}>{c}</option>)}</select>
+          <select className={inp} value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })}><option>Male</option><option>Female</option></select>
+        </div>
+        <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={f.hostel} onChange={(e) => setF({ ...f, hostel: e.target.checked })} className="accent-[#a3161b]" />Hostel needed</label>
+        <button disabled={!ok} className="w-full py-2.5 rounded-xl bg-[#a3161b] disabled:bg-slate-300 text-white text-xs font-bold">Save application</button>
+      </form>
     </div>
   );
 };

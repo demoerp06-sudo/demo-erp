@@ -11,11 +11,13 @@ import { StudentSeatDetailPanel, SeatDetailData } from '../components/StudentSea
 import { ExamReports } from './ExamReports';
 import { PaperStudioFrame } from '../components/PaperStudioFrame';
 import { Sparkles, Layers } from 'lucide-react';
+import { CAMPUSES, loadSites } from '../academic/sites';
 
-// Campus names derived from existing branch rooms and the active branch city.
+// Campus names a room can be placed on (the buildings/campuses set up under Blueprint for the branch).
 const campusNamesFor = (city?: string, extra: (string | undefined | null)[] = []) => {
-  const base = city ? [city] : [];
-  return [...new Set([...base, ...extra.filter((x): x is string => !!(x && x.trim()))])];
+  const camp = CAMPUSES.find((c) => city && city.toLowerCase().includes(c.name.toLowerCase()));
+  const names = loadSites().filter((x) => !camp || x.campus === camp.id).map((x) => x.name);
+  return [...new Set([...names, ...extra.filter((x): x is string => !!x)])];
 };
 
 const CampusSelect: React.FC<{ value: string; onChange: (v: string) => void; options: string[]; allLabel?: string; label?: string; className?: string }> = ({ value, onChange, options, allLabel = 'Not set', label, className = '' }) => (
