@@ -83,9 +83,9 @@ export const FloorAttenderDashboard: React.FC<FloorAttenderDashboardProps> = ({
     setLectureEndTime(session?.lecture_end_time || '');
     setTeacherTimeOut(session?.teacher_time_out || '');
     setTeacherStatus(session?.teacher_status || (item.isAbsent ? 'SUBSTITUTE' : 'PRESENT'));
-    setChapter(session?.chapter || 'Chapter 11: Thermodynamics');
-    setConcept(session?.concept || 'Second Law & Heat Engines');
-    setTopicTaught(session?.topic_taught || 'Carnot cycle efficiency and isothermal expansion');
+    setChapter(session?.chapter || '');
+    setConcept(session?.concept || '');
+    setTopicTaught(session?.topic_taught || '');
     setClassroomPhotoUrl(session?.classroom_photo_url || '');
     setRecordingUrl(session?.recording_url || '');
     setRemarks(session?.remarks || '');

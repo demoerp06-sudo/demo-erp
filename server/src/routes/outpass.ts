@@ -120,14 +120,13 @@ outpassRouter.post('/:id/send-otp', authenticate, async (req: AuthRequest, res: 
   });
 
   return res.json({
-    success: true,
-    message: `OTP sent to registered parent mobile (${outpass.parent_phone.slice(0, 3)}****${outpass.parent_phone.slice(-3)})`,
-    simulatedOtp: result.simulatedOtp // provided for smooth local testing
+    success: result.success,
+    message: `OTP sent to registered parent mobile (${outpass.parent_phone.slice(0, 3)}****${outpass.parent_phone.slice(-3)})`
   });
 });
 
 // 3. Verify Parent OTP
-outpassRouter.post('/:id/verify-otp', authenticate, (req: AuthRequest, res: Response) => {
+outpassRouter.post('/:id/verify-otp', authenticate, async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const { otp } = req.body;
 
@@ -135,7 +134,7 @@ outpassRouter.post('/:id/verify-otp', authenticate, (req: AuthRequest, res: Resp
     return res.status(400).json({ error: 'OTP is required.' });
   }
 
-  const result = otpService.verifyOTP(id, otp);
+  const result = await otpService.verifyOTP(id, otp);
   if (!result.success) {
     return res.status(400).json({ error: result.message });
   }

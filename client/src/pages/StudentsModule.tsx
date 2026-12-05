@@ -21,7 +21,6 @@ import {
   CalendarCheck2
 } from 'lucide-react';
 import { IconStudents } from '../components/ModuleIcons';
-import { INITIAL_STUDENTS } from '../data/mockInstitutionalData';
 
 const DOC_TYPES = ['AADHAR', 'STUDY_CERTIFICATE', 'SSLC_MARKS_CARD', 'TC', 'CASTE_INCOME_CERTIFICATE', 'EWS', 'PWD'];
 const DOC_LABELS: Record<string, string> = {
@@ -43,9 +42,6 @@ const ADMISSION_TYPE_LABELS: Record<string, string> = {
   LONG_TERM: 'Long Term'
 };
 
-// Compatibility shim: real records use residence_status (RESIDENT/NON_RESIDENT);
-// the offline demo dataset only has the older residential_status
-// (HOSTELLER/DAY_SCHOLAR) field, so derive one from the other when needed.
 const residenceOf = (s: any): string =>
   s?.residence_status || (s?.residential_status === 'HOSTELLER' ? 'RESIDENT' : 'NON_RESIDENT');
 
@@ -53,7 +49,7 @@ export const StudentsModule: React.FC = () => {
   const { user, currentBranch } = useAuth();
 
   // State
-  const [students, setStudents] = useState<any[]>(INITIAL_STUDENTS);
+  const [students, setStudents] = useState<any[]>([]);
   const [options, setOptions] = useState<{ classes: any[]; sections: any[]; batches: any[] }>({
     classes: [],
     sections: [],
@@ -130,10 +126,10 @@ export const StudentsModule: React.FC = () => {
       if (optRes && optRes.classes) {
         setOptions(optRes);
       }
-      if (stdRes && stdRes.students && stdRes.students.length > 0) {
+      if (stdRes && Array.isArray(stdRes.students)) {
         setStudents(stdRes.students);
       } else {
-        setStudents(INITIAL_STUDENTS);
+        setStudents([]);
       }
 
       if (isStudentOrParent) {
@@ -149,12 +145,12 @@ export const StudentsModule: React.FC = () => {
             }
           }
         } catch (_) {
-          setMyProfileData({ profile: INITIAL_STUDENTS[0] });
+          setMyProfileData(null);
         }
       }
     } catch (err: any) {
-      console.error('Using institutional student records', err);
-      setStudents(INITIAL_STUDENTS);
+      console.error('Failed to load student records', err);
+      setStudents([]);
     } finally {
       setIsLoading(false);
     }
@@ -187,7 +183,7 @@ export const StudentsModule: React.FC = () => {
       setBoardMarks(boardRes.exams || []);
       setAttendanceSummary(attendanceRes);
     } catch (err: any) {
-      const found = students.find((s) => s.id === id) || INITIAL_STUDENTS.find((s) => s.id === id);
+      const found = students.find((s) => s.id === id);
       setStudentDetail({ profile: found || null, documents: [] });
     } finally {
       setDetailLoading(false);
@@ -1296,7 +1292,7 @@ export const StudentsModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Student Phone</label>
                   <input
                     type="text"
-                    placeholder="+91 98450 12345"
+                    placeholder="Phone number"
                     value={createForm.phone}
                     onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"
@@ -1324,7 +1320,7 @@ export const StudentsModule: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Rajesh Kulkarni"
+                    placeholder="Guardian full name"
                     value={createForm.parent_name}
                     onChange={(e) => setCreateForm({ ...createForm, parent_name: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"
@@ -1335,7 +1331,7 @@ export const StudentsModule: React.FC = () => {
                   <input
                     type="text"
                     required
-                    placeholder="+91 98450 67890"
+                    placeholder="Guardian phone number"
                     value={createForm.parent_phone}
                     onChange={(e) => setCreateForm({ ...createForm, parent_phone: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

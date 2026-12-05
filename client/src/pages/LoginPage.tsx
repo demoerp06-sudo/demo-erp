@@ -13,37 +13,11 @@ const FEATURES = [
   { icon: FileBarChart2, title: 'Live Reports', text: 'Insights for every role, in real time' }
 ];
 
-import { portraitUrl, type PortraitSpec } from '../utils/portrait';
-
-const PRESET_FACE: Record<string, PortraitSpec> = {
-  'admin.demo@college.test': { seed: 'login-admin', gender: 'Male', age: 52, role: 'admin' },
-  'principal.demo@college.test': { seed: 'login-principal', gender: 'Female', age: 54, role: 'admin' },
-  'hod.demo@college.test': { seed: 'login-hod', gender: 'Male', age: 49, role: 'hod' },
-  'teacher.demo@college.test': { seed: 'login-teacher', gender: 'Female', age: 33, role: 'teacher' },
-  'floor.demo@college.test': { seed: 'login-floor', gender: 'Male', age: 36, role: 'staff' },
-  'staff.demo@college.test': { seed: 'login-staff', gender: 'Female', age: 39, role: 'staff' },
-  'warden.demo@college.test': { seed: 'login-warden', gender: 'Male', age: 45, role: 'staff' },
-  'student.demo@college.test': { seed: 'login-student', gender: 'Female', age: 17, role: 'student' },
-  'parent.demo@college.test': { seed: 'login-parent', gender: 'Male', age: 47, role: 'parent' },
-};
-
-const PRESETS = [
-  { id: 'admin.demo@college.test', label: 'Administrator' },
-  { id: 'principal.demo@college.test', label: 'Principal' },
-  { id: 'hod.demo@college.test', label: 'HOD' },
-  { id: 'teacher.demo@college.test', label: 'Faculty' },
-  { id: 'floor.demo@college.test', label: 'Floor Attender' },
-  { id: 'staff.demo@college.test', label: 'Office Staff' },
-  { id: 'warden.demo@college.test', label: 'Warden' },
-  { id: 'student.demo@college.test', label: 'Student' },
-  { id: 'parent.demo@college.test', label: 'Parent' }
-];
-
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const { brand, logoSm } = useBrand();
-  const [identifier, setIdentifier] = useState('admin@sirmv.edu.in');
-  const [password, setPassword] = useState('123456');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -207,9 +181,6 @@ export const LoginPage: React.FC = () => {
                     </button>
                     <span className="mt-underline" />
                   </div>
-                  <div className="text-xs font-mono text-slate-500 mt-1.5 text-right">
-                    Default: <strong className="text-[#b3191f] font-bold">123456</strong>
-                  </div>
                 </div>
 
                 <div className="mt-reveal flex items-center justify-between" style={{ ['--i' as any]: 5 }}>
@@ -238,33 +209,6 @@ export const LoginPage: React.FC = () => {
                   </button>
                 </div>
               </form>
-
-              <div className="pt-5 border-t border-slate-100">
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">
-                  Quick Role Presets
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {PRESETS.map((p, i) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      data-active={identifier === p.id}
-                      onClick={() => {
-                        setIdentifier(p.id);
-                        setPassword('Demo@12345');
-                      }}
-                      className="mt-preset mt-pop px-2 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer flex flex-col items-center gap-1"
-                      style={{ ['--i' as any]: i + 7 }}
-                    >
-                      <img src={portraitUrl(PRESET_FACE[p.id])} alt="" className="w-11 h-11 rounded-full object-cover" />
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-slate-500 mt-2">
-                  Password for every preset: <span className="font-mono font-semibold text-slate-500">Demo@12345</span>
-                </p>
-              </div>
             </div>
           </div>
 

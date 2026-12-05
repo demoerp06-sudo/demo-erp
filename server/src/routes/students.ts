@@ -221,7 +221,8 @@ studentsRouter.post('/', authenticate, requireRoles('ADMIN', 'PRINCIPAL', 'HOD')
   }
 
   const userId = 'usr-student-' + crypto.randomUUID();
-  const passwordHash = await bcrypt.hash(password || 'password123', 10);
+  const rawPassword = password && String(password).trim() ? String(password) : crypto.randomBytes(16).toString('hex');
+  const passwordHash = await bcrypt.hash(rawPassword, 10);
 
   try {
     await transaction(async (client) => {

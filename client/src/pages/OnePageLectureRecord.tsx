@@ -217,15 +217,15 @@ export const OnePageLectureRecord: React.FC<OnePageLectureRecordProps> = ({
           <div className="p-5 bg-white rounded-2xl border border-slate-200 text-xs space-y-2">
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-500 w-24">Chapter:</span>
-              <span className="font-bold text-slate-900">{concept?.chapter || 'Chapter 11: Thermodynamics'}</span>
+              <span className="font-bold text-slate-900">{concept?.chapter || 'Not Specified'}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-slate-500 w-24">Core Concept:</span>
-              <span className="font-semibold text-indigo-700">{concept?.concept || 'Second Law of Thermodynamics & Carnot Engine'}</span>
+              <span className="font-semibold text-indigo-700">{concept?.concept || 'Not Specified'}</span>
             </div>
             <div className="flex items-start gap-2">
               <span className="font-bold text-slate-500 w-24 shrink-0">Topic Taught:</span>
-              <span className="text-slate-700">{concept?.topic_taught || 'Work done in isothermal & adiabatic expansion, Carnot cycle efficiency derivation and problem solving'}</span>
+              <span className="text-slate-700">{concept?.topic_taught || 'Not Specified'}</span>
             </div>
           </div>
         </div>

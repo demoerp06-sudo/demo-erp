@@ -18,18 +18,17 @@ import {
   CheckCheck
 } from 'lucide-react';
 import { IconStaffs } from '../components/ModuleIcons';
-import { INITIAL_NON_TEACHING_STAFF } from '../data/mockInstitutionalData';
 
 export const NonTeachingStaffModule: React.FC = () => {
   const { user, currentBranch } = useAuth();
-  const [staffMembers, setStaffMembers] = useState<any[]>(INITIAL_NON_TEACHING_STAFF);
+  const [staffMembers, setStaffMembers] = useState<any[]>([]);
   const [selectedRole, setSelectedRole] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   // Modal State
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [categories, setCategories] = useState<string[]>(['Floor In Charge', 'Cleaning', 'Bus', 'Warden', 'Mess']);
+  const [categories, setCategories] = useState<string[]>([]);
   const [formData, setFormData] = useState({
     name: '',
     username: '',
@@ -49,17 +48,17 @@ export const NonTeachingStaffModule: React.FC = () => {
         apiFetch<any>(`/staff?branch_id=${currentBranch?.id || ''}`).catch(() => null),
         apiFetch<any>('/staff/categories').catch(() => null)
       ]);
-      if (staffRes && staffRes.staffMembers && staffRes.staffMembers.length > 0) {
+      if (staffRes && Array.isArray(staffRes.staffMembers)) {
         setStaffMembers(staffRes.staffMembers);
       } else {
-        setStaffMembers(INITIAL_NON_TEACHING_STAFF);
+        setStaffMembers([]);
       }
-      if (catRes?.categories?.length > 0) {
+      if (catRes?.categories) {
         setCategories(catRes.categories);
       }
     } catch (err: any) {
-      console.error('Using institutional non-teaching staff records', err);
-      setStaffMembers(INITIAL_NON_TEACHING_STAFF);
+      console.error('Failed to load non-teaching staff records', err);
+      setStaffMembers([]);
     } finally {
       setIsLoading(false);
     }
@@ -282,7 +281,7 @@ export const NonTeachingStaffModule: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-2">
                     <Phone className="w-3.5 h-3.5 text-slate-500" />
-                    <span>{s.phone || '+91 98450 11223'}</span>
+                    <span>{s.phone || '—'}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Building className="w-3.5 h-3.5 text-slate-500" />
@@ -379,7 +378,7 @@ export const NonTeachingStaffModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Phone</label>
                   <input
                     type="text"
-                    placeholder="+91 98450 11223"
+                    placeholder="Phone number"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"
@@ -389,7 +388,7 @@ export const NonTeachingStaffModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Email (Optional)</label>
                   <input
                     type="email"
-                    placeholder="ramesh@college.test"
+                    placeholder="staff@institute.edu"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

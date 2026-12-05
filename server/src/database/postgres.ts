@@ -11,11 +11,11 @@ if (!connectionString) {
   console.warn('⚠️ Warning: DATABASE_URL is not defined in environment variables.');
 }
 
+const isLocalDb = !connectionString || /localhost|127\.0\.0\.1|sslmode=disable/i.test(connectionString);
+
 const poolConfig: PoolConfig = {
   connectionString,
-  ssl: {
-    rejectUnauthorized: false
-  },
+  ...(isLocalDb ? {} : { ssl: { rejectUnauthorized: false } }),
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000

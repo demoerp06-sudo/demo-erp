@@ -37,22 +37,6 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { IconStaffs, IconTimetable } from '../components/ModuleIcons';
-import { INITIAL_TEACHERS } from '../data/mockInstitutionalData';
-
-const DEFAULT_DEPTS = [
-  { id: 'dept-phy', name: 'Physics Department', code: 'PHY' },
-  { id: 'dept-chem', name: 'Chemistry Department', code: 'CHEM' },
-  { id: 'dept-math', name: 'Mathematics Department', code: 'MATH' },
-  { id: 'dept-bio', name: 'Biology Department', code: 'BIO' },
-  { id: 'dept-cs', name: 'Computer Science Department', code: 'CS' },
-  { id: 'dept-elec', name: 'Electronics Department', code: 'ELEC' },
-  { id: 'dept-kan', name: 'Kannada Department', code: 'KAN' },
-  { id: 'dept-sans', name: 'Sanskrit Department', code: 'SANS' },
-  { id: 'dept-hin', name: 'Hindi Department', code: 'HIN' },
-  { id: 'dept-eng', name: 'English Department', code: 'ENG' }
-];
-
-const DEFAULT_DESIGNATIONS = ['Professor & HOD', 'Senior Faculty', 'Faculty', 'Lab Faculty'];
 
 // One recognizable icon per department code, so the filter bar reads at a
 // glance instead of requiring a dropdown to be opened. Falls back to a
@@ -79,9 +63,9 @@ export const TeachersModule: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'directory' | 'my-schedule' | 'substitutions'>('directory');
   
   // Directory state
-  const [teachers, setTeachers] = useState<any[]>(INITIAL_TEACHERS);
-  const [departments, setDepartments] = useState<any[]>(DEFAULT_DEPTS);
-  const [designations, setDesignations] = useState<string[]>(DEFAULT_DESIGNATIONS);
+  const [teachers, setTeachers] = useState<any[]>([]);
+  const [departments, setDepartments] = useState<any[]>([]);
+  const [designations, setDesignations] = useState<string[]>([]);
   // '' = no department picked yet (directory tile grid is shown instead of
   // the faculty list); HOD always sees only their own department anyway, so
   // it's irrelevant for them.
@@ -149,20 +133,20 @@ export const TeachersModule: React.FC = () => {
         apiFetch<any>(`/teachers?branch_id=${currentBranch?.id || ''}`).catch(() => null),
         apiFetch<any>('/teachers/designations').catch(() => null)
       ]);
-      if (deptRes && deptRes.departments?.length > 0) {
+      if (deptRes?.departments) {
         setDepartments(deptRes.departments);
       }
-      if (desigRes && desigRes.designations?.length > 0) {
+      if (desigRes?.designations) {
         setDesignations(desigRes.designations);
       }
-      if (teachersRes && teachersRes.teachers && teachersRes.teachers.length > 0) {
+      if (teachersRes && Array.isArray(teachersRes.teachers)) {
         setTeachers(teachersRes.teachers);
       } else {
-        setTeachers(INITIAL_TEACHERS);
+        setTeachers([]);
       }
     } catch (err: any) {
-      console.error('Using institutional faculty directory', err);
-      setTeachers(INITIAL_TEACHERS);
+      console.error('Failed to load faculty directory', err);
+      setTeachers([]);
     } finally {
       setIsLoading(false);
     }
@@ -208,22 +192,9 @@ export const TeachersModule: React.FC = () => {
       const res = await apiFetch<any>(`/teachers/${tId}`);
       setSelectedTeacherDetail(res);
     } catch (err: any) {
-      const found = teachers.find((t) => t.id === tId) || INITIAL_TEACHERS.find((t) => t.id === tId);
-      if (found) {
-        setSelectedTeacherDetail({
-          profile: found,
-          assignments: [
-            { class_name: '2 PUC', section_name: 'A', batch_name: 'NEET Batch', subject_name: found.department_name, is_class_teacher: 1 },
-            { class_name: '2 PUC', section_name: 'B', batch_name: 'JEE Batch', subject_name: found.department_name, is_class_teacher: 0 },
-            { class_name: '1 PUC', section_name: 'A', batch_name: 'NEET Batch', subject_name: found.department_name, is_class_teacher: 0 }
-          ],
-          timetable: [
-            { day_of_week: 'Monday', period_number: 1, start_time: '08:45', end_time: '09:30', class_name: '2 PUC', section_name: 'A', room_number: '201', floor: 2 },
-            { day_of_week: 'Monday', period_number: 2, start_time: '09:30', end_time: '10:15', class_name: '2 PUC', section_name: 'B', room_number: '202', floor: 2 },
-            { day_of_week: 'Tuesday', period_number: 3, start_time: '10:30', end_time: '11:15', class_name: '1 PUC', section_name: 'A', room_number: '101', floor: 1 }
-          ]
-        });
-      }
+      const found = teachers.find((t) => t.id === tId);
+      setSelectedTeacherDetail(found ? { profile: found, assignments: [], timetable: [] } : null);
+      showToast(err?.message || 'Failed to load full teacher schedule', 'error');
     } finally {
       setDetailLoading(false);
     }
@@ -639,7 +610,7 @@ export const TeachersModule: React.FC = () => {
                       </div>
                       <div className="flex items-center gap-2">
                         <Phone className="w-3.5 h-3.5 text-slate-500" />
-                        <span>{t.phone || '+91 98450 12345'}</span>
+                        <span>{t.phone || '—'}</span>
                       </div>
                     </div>
                   </div>
@@ -1436,7 +1407,7 @@ export const TeachersModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
                   <input
                     type="email"
-                    placeholder="raghavendra@sirmv.edu.in"
+                    placeholder="faculty@institute.edu"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"
@@ -1446,7 +1417,7 @@ export const TeachersModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Phone</label>
                   <input
                     type="text"
-                    placeholder="+91 98450 12345"
+                    placeholder="Phone number"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

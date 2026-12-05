@@ -170,7 +170,34 @@ reportsRouter.post('/generate', authenticate, async (req: AuthRequest, res: Resp
 
   const attendancePercentage = totalLectures > 0
     ? (((presentCount + lateCount) / totalLectures) * 100).toFixed(1)
-    : '94.5';
+    : '0.0';
+
+  // Calculate real class and batch rankings across students with recorded marks for this exam
+  const classRanks = await query<any>(`
+    SELECT sp.id as student_id, COALESCE(SUM(sm.marks_obtained), 0) as total
+    FROM student_profiles sp
+    JOIN student_marks sm ON sm.student_id = sp.id
+    JOIN exam_subjects es ON sm.exam_subject_id = es.id
+    WHERE es.exam_id = ? AND sp.class_id = ?
+    GROUP BY sp.id
+  `, [exam_id, student.class_id]);
+  const myClassRow = classRanks.find((r: any) => r.student_id === student_id);
+  const classRank = myClassRow
+    ? classRanks.filter((r: any) => Number(r.total) > Number(myClassRow.total)).length + 1
+    : null;
+
+  const batchRanks = await query<any>(`
+    SELECT sp.id as student_id, COALESCE(SUM(sm.marks_obtained), 0) as total
+    FROM student_profiles sp
+    JOIN student_marks sm ON sm.student_id = sp.id
+    JOIN exam_subjects es ON sm.exam_subject_id = es.id
+    WHERE es.exam_id = ? AND sp.batch_id = ?
+    GROUP BY sp.id
+  `, [exam_id, student.batch_id]);
+  const myBatchRow = batchRanks.find((r: any) => r.student_id === student_id);
+  const batchRank = myBatchRow
+    ? batchRanks.filter((r: any) => Number(r.total) > Number(myBatchRow.total)).length + 1
+    : null;
 
   // Fetch Exam Remarks
   const remarks = await queryOne(`
@@ -205,17 +232,12 @@ reportsRouter.post('/generate', authenticate, async (req: AuthRequest, res: Resp
       totalObtainedMarks,
       overallPercentage,
       overallGrade,
-      classRank: 2,
-      batchRank: 4,
+      classRank,
+      batchRank,
       attendancePercentage: `${attendancePercentage}%`,
       attendanceSummary: attendanceStats
     },
-    remarks: remarks || {
-      class_teacher_remarks: 'Consistently demonstrates strong academic aptitude and regular attendance.',
-      subject_teacher_remarks: 'Good performance across analytical topics.',
-      hod_remarks: 'Promising candidate for PU Board and competitive entrance ranks.',
-      principal_remarks: 'Well done. Keep aiming higher.'
-    },
+    remarks: remarks || null,
     examHistory
   });
 });
@@ -311,5 +333,264 @@ reportsRouter.post('/evaluated-paper/upload', authenticate, requireRoles('TEACHE
   });
 
   return res.json({ success: true, message: 'Evaluated paper uploaded successfully.', fileUrl });
+});
+
+// 6. Real Exam Summary Analytics
+reportsRouter.get('/exam/:examId/summary', authenticate, async (req: AuthRequest, res: Response) => {
+  const { examId } = req.params;
+  const branchId = (req.query.branch_id as string) || req.user!.branch_id;
+  const hodDepartmentId = await resolveHodDepartmentId(req);
+
+  const exam = await queryOne<any>(`SELECT * FROM exams WHERE id = ? AND branch_id = ?`, [examId, branchId]);
+  if (!exam) {
+    return res.status(404).json({ error: 'Exam not found for this branch.' });
+  }
+
+  let subjSql = `
+    SELECT es.id as exam_subject_id, s.id as subject_id, s.name as subject_name, s.code as subject_code,
+           c.name as class_name, es.max_marks, es.passing_marks,
+           COUNT(sm.id) as entered_count,
+           COALESCE(AVG(sm.marks_obtained), 0) as average_marks,
+           COALESCE(SUM(CASE WHEN sm.marks_obtained >= es.passing_marks THEN 1 ELSE 0 END), 0) as passed_count
+    FROM exam_subjects es
+    JOIN subjects s ON es.subject_id = s.id
+    JOIN classes c ON es.class_id = c.id
+    LEFT JOIN student_marks sm ON sm.exam_subject_id = es.id
+    WHERE es.exam_id = ?
+  `;
+  const subjParams: any[] = [examId];
+  if (hodDepartmentId) {
+    subjSql += ` AND s.department_id = ?`;
+    subjParams.push(hodDepartmentId);
+  }
+  subjSql += ` GROUP BY es.id, s.id, s.name, s.code, c.name, es.max_marks, es.passing_marks ORDER BY s.name ASC`;
+  const subjectRows = await query<any>(subjSql, subjParams);
+
+  let stuSql = `
+    SELECT sm.student_id,
+           SUM(sm.marks_obtained) as total_obtained,
+           SUM(es.max_marks) as total_max,
+           MIN(CASE WHEN sm.marks_obtained >= es.passing_marks THEN 1 ELSE 0 END) as all_passed
+    FROM student_marks sm
+    JOIN exam_subjects es ON sm.exam_subject_id = es.id
+    JOIN subjects s ON es.subject_id = s.id
+    WHERE es.exam_id = ?
+  `;
+  const stuParams: any[] = [examId];
+  if (hodDepartmentId) {
+    stuSql += ` AND s.department_id = ?`;
+    stuParams.push(hodDepartmentId);
+  }
+  stuSql += ` GROUP BY sm.student_id`;
+  const studentRows = await query<any>(stuSql, stuParams);
+
+  const totalStudents = studentRows.length;
+  let pctSum = 0;
+  let distinctionCount = 0;
+  let passedStudents = 0;
+
+  for (const r of studentRows) {
+    const maxM = Number(r.total_max || 0);
+    const obtM = Number(r.total_obtained || 0);
+    const pct = maxM > 0 ? (obtM / maxM) * 100 : 0;
+    pctSum += pct;
+    if (pct >= 85) distinctionCount++;
+    if (Number(r.all_passed) === 1) passedStudents++;
+  }
+
+  const subjects = subjectRows.map((row: any) => {
+    const count = Number(row.entered_count || 0);
+    const passed = Number(row.passed_count || 0);
+    return {
+      exam_subject_id: row.exam_subject_id,
+      subject_id: row.subject_id,
+      name: row.subject_name,
+      code: row.subject_code,
+      className: row.class_name,
+      maxMarks: Number(row.max_marks),
+      passMarks: Number(row.passing_marks),
+      enteredCount: count,
+      averageMarks: count > 0 ? Number(Number(row.average_marks).toFixed(1)) : 0,
+      passRate: count > 0 ? `${Math.round((passed / count) * 100)}%` : '0%'
+    };
+  });
+
+  return res.json({
+    exam,
+    totalStudents,
+    averageMarks: totalStudents > 0 ? `${(pctSum / totalStudents).toFixed(1)}%` : '0%',
+    distinctionCount,
+    passRate: totalStudents > 0 ? `${Math.round((passedStudents / totalStudents) * 100)}%` : '0%',
+    subjects
+  });
+});
+
+// 7. Real Attendance Summary Analytics
+reportsRouter.get('/attendance-summary', authenticate, async (req: AuthRequest, res: Response) => {
+  const branchId = (req.query.branch_id as string) || req.user!.branch_id;
+  const hodDepartmentId = await resolveHodDepartmentId(req);
+
+  let lecSql = `
+    SELECT
+      COUNT(*) as total,
+      COALESCE(SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END), 0) as present_count,
+      COALESCE(SUM(CASE WHEN ar.status = 'ABSENT' THEN 1 ELSE 0 END), 0) as absent_count
+    FROM attendance_records ar
+    JOIN lecture_sessions ls ON ar.lecture_session_id = ls.id
+    JOIN subjects s ON ls.subject_id = s.id
+    WHERE ls.branch_id = ?
+  `;
+  const lecParams: any[] = [branchId];
+  if (hodDepartmentId) {
+    lecSql += ` AND s.department_id = ?`;
+    lecParams.push(hodDepartmentId);
+  }
+  const lecStats = await queryOne<any>(lecSql, lecParams);
+  const lecTotal = Number(lecStats?.total || 0);
+  const lecPresent = Number(lecStats?.present_count || 0);
+  const lecAbsent = Number(lecStats?.absent_count || 0);
+
+  const hostelStats = await queryOne<any>(`
+    SELECT
+      COUNT(*) as total,
+      COALESCE(SUM(CASE WHEN ha.status = 'PRESENT' THEN 1 ELSE 0 END), 0) as present_count,
+      COALESCE(SUM(CASE WHEN ha.status = 'OUTPASS' THEN 1 ELSE 0 END), 0) as outpass_count
+    FROM hostel_attendance ha
+    JOIN hostel_rooms hr ON ha.room_id = hr.id
+    JOIN hostel_blocks hb ON hr.block_id = hb.id
+    JOIN hostels h ON hb.hostel_id = h.id
+    WHERE h.branch_id = ?
+  `, [branchId]);
+  const hostelTotal = Number(hostelStats?.total || 0);
+  const hostelPresent = Number(hostelStats?.present_count || 0);
+  const hostelOutpass = Number(hostelStats?.outpass_count || 0);
+
+  const eveningStats = await queryOne<any>(`
+    SELECT
+      COUNT(*) as total,
+      COALESCE(SUM(CASE WHEN esa.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END), 0) as present_count
+    FROM evening_study_attendance esa
+    JOIN evening_study_sessions ess ON esa.session_id = ess.id
+    WHERE ess.branch_id = ?
+  `, [branchId]);
+  const eveningTotal = Number(eveningStats?.total || 0);
+  const eveningPresent = Number(eveningStats?.present_count || 0);
+
+  let classSql = `
+    SELECT c.id as class_id, c.name as class_name,
+           sec.id as section_id, sec.name as section_name,
+           b.name as batch_name,
+           COUNT(*) as total,
+           COALESCE(SUM(CASE WHEN ar.status IN ('PRESENT', 'LATE') THEN 1 ELSE 0 END), 0) as present_count
+    FROM attendance_records ar
+    JOIN lecture_sessions ls ON ar.lecture_session_id = ls.id
+    JOIN subjects s ON ls.subject_id = s.id
+    JOIN classes c ON ls.class_id = c.id
+    JOIN sections sec ON ls.section_id = sec.id
+    JOIN batches b ON ls.batch_id = b.id
+    WHERE ls.branch_id = ?
+  `;
+  const classParams: any[] = [branchId];
+  if (hodDepartmentId) {
+    classSql += ` AND s.department_id = ?`;
+    classParams.push(hodDepartmentId);
+  }
+  classSql += ` GROUP BY c.id, c.name, sec.id, sec.name, b.name ORDER BY c.name ASC, sec.name ASC`;
+  const classRows = await query<any>(classSql, classParams);
+
+  return res.json({
+    campusAttendance: {
+      total: lecTotal,
+      present: lecPresent,
+      absent: lecAbsent,
+      percentage: lecTotal > 0 ? Number(((lecPresent / lecTotal) * 100).toFixed(1)) : 0
+    },
+    hostelRollCall: {
+      total: hostelTotal,
+      present: hostelPresent,
+      outpassCount: hostelOutpass,
+      percentage: hostelTotal > 0 ? Number(((hostelPresent / hostelTotal) * 100).toFixed(1)) : 0
+    },
+    eveningStudy: {
+      total: eveningTotal,
+      present: eveningPresent,
+      percentage: eveningTotal > 0 ? Number(((eveningPresent / eveningTotal) * 100).toFixed(1)) : 0
+    },
+    classCompliance: classRows.map((row: any) => {
+      const total = Number(row.total || 0);
+      const present = Number(row.present_count || 0);
+      return {
+        label: `${row.class_name} Section ${row.section_name} (${row.batch_name})`,
+        total,
+        present,
+        rate: total > 0 ? Math.round((present / total) * 100) : 0
+      };
+    })
+  });
+});
+
+// 8. Academic Leaderboard aggregated from real student_marks
+reportsRouter.get('/leaderboard', authenticate, async (req: AuthRequest, res: Response) => {
+  const branchId = (req.query.branch_id as string) || req.user!.branch_id;
+  const { class_id, section_id, batch_id, exam_id } = req.query as Record<string, string>;
+  const hodDepartmentId = await resolveHodDepartmentId(req);
+
+  let sql = `
+    SELECT sp.id as student_id, sp.name, sp.register_number, sp.photo_url,
+           sp.class_id, c.name as class_name,
+           sp.section_id, sec.name as section_name,
+           sp.batch_id, b.name as batch_name,
+           COUNT(DISTINCT es.exam_id) as exams_count,
+           SUM(sm.marks_obtained) as total_obtained,
+           SUM(es.max_marks) as total_max
+    FROM student_profiles sp
+    JOIN classes c ON sp.class_id = c.id
+    JOIN sections sec ON sp.section_id = sec.id
+    JOIN batches b ON sp.batch_id = b.id
+    JOIN student_marks sm ON sm.student_id = sp.id
+    JOIN exam_subjects es ON sm.exam_subject_id = es.id
+    JOIN subjects s ON es.subject_id = s.id
+    WHERE sp.branch_id = ? AND sp.is_active = 1
+  `;
+  const params: any[] = [branchId];
+
+  if (class_id) { sql += ` AND sp.class_id = ?`; params.push(class_id); }
+  if (section_id) { sql += ` AND sp.section_id = ?`; params.push(section_id); }
+  if (batch_id) { sql += ` AND sp.batch_id = ?`; params.push(batch_id); }
+  if (exam_id) { sql += ` AND es.exam_id = ?`; params.push(exam_id); }
+  if (hodDepartmentId) { sql += ` AND s.department_id = ?`; params.push(hodDepartmentId); }
+
+  sql += `
+    GROUP BY sp.id, sp.name, sp.register_number, sp.photo_url,
+             sp.class_id, c.name, sp.section_id, sec.name, sp.batch_id, b.name
+  `;
+
+  const rows = await query<any>(sql, params);
+  const leaderboard = rows
+    .map((r: any) => {
+      const obtained = Number(r.total_obtained || 0);
+      const max = Number(r.total_max || 0);
+      const percentage = max > 0 ? Number(((obtained / max) * 100).toFixed(2)) : 0;
+      return {
+        student_id: r.student_id,
+        name: r.name,
+        register_number: r.register_number,
+        photo_url: r.photo_url,
+        class_id: r.class_id,
+        class_name: r.class_name,
+        section_id: r.section_id,
+        section_name: r.section_name,
+        batch_id: r.batch_id,
+        batch_name: r.batch_name,
+        exams_count: Number(r.exams_count || 0),
+        total_obtained: obtained,
+        total_max: max,
+        percentage
+      };
+    })
+    .sort((a, b) => b.percentage - a.percentage || b.total_obtained - a.total_obtained)
+    .map((row, idx) => ({ ...row, rank: idx + 1 }));
+
+  return res.json({ leaderboard });
 });
 

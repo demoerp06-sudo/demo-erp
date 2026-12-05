@@ -419,14 +419,15 @@ teachersRouter.post('/', authenticate, requireRoles('ADMIN', 'PRINCIPAL', 'HOD')
     const userId = 'usr-' + crypto.randomUUID();
     const teacherId = 'tchr-' + crypto.randomUUID();
     const username = email ? email.split('@')[0] : employee_id.toLowerCase();
-    const passwordHash = await bcrypt.hash(password || 'Demo@12345', 10);
+    const rawPassword = password && String(password).trim() ? String(password) : crypto.randomBytes(16).toString('hex');
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
 
     await transaction(async (client) => {
       // Create user
       await client.query(`
         INSERT INTO users (id, branch_id, role, username, email, password_hash, name, phone, is_active)
         VALUES ($1, $2, 'TEACHER', $3, $4, $5, $6, $7, 1)
-      `, [userId, branchId, username, email || `${username}@sirmv.edu.in`, passwordHash, name, phone || '']);
+      `, [userId, branchId, username, email || null, passwordHash, name, phone || '']);
 
       // Create teacher profile
       await client.query(`
@@ -439,9 +440,9 @@ teachersRouter.post('/', authenticate, requireRoles('ADMIN', 'PRINCIPAL', 'HOD')
         department_id,
         employee_id,
         designation || 'Faculty',
-        qualification || 'M.Sc., B.Ed',
+        qualification || '',
         specialization || '',
-        experience_years || 2
+        Number(experience_years) || 0
       ]);
     });
 

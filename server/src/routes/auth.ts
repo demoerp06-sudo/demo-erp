@@ -6,7 +6,7 @@ import { logAudit } from '../middleware/audit';
 
 export const authRouter = Router();
 
-// 1. Login (supports email or username with testing password 123456)
+// 1. Login (supports email, username, or role identifier with bcrypt verification)
 authRouter.post('/login', async (req: Request, res: Response) => {
   const { email, username, password } = req.body;
   const identifier = (email || username || req.body.identifier || '').trim();
@@ -34,10 +34,9 @@ authRouter.post('/login', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'User account not found.' });
     }
 
-    // Testing password '123456' or 'Demo@12345' or standard bcrypt hash verification
-    const isMatch = password === '123456' || password === 'Demo@12345' || bcrypt.compareSync(password, user.password_hash);
+    const isMatch = bcrypt.compareSync(password, user.password_hash);
     if (!isMatch) {
-      return res.status(401).json({ error: 'Incorrect password. Use test password 123456.' });
+      return res.status(401).json({ error: 'Invalid credentials. Please check your password.' });
     }
 
     if (user.is_active !== 1) {
@@ -114,28 +113,6 @@ authRouter.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
         student_id: user.student_profile_id
       }
     });
-  } catch (err: any) {
-    return res.status(500).json({ error: err.message });
-  }
-});
-
-// 3. Clean Institutional Role Accounts for Testing
-authRouter.get('/demo-accounts', async (req: Request, res: Response) => {
-  try {
-    const accounts = [
-      { email: 'admin@sirmv.edu.in', role: 'ADMIN', label: 'Administrator', title: 'Campus Admin' },
-      { email: 'principal@sirmv.edu.in', role: 'PRINCIPAL', label: 'Principal', title: 'College Principal' },
-      { email: 'hod.physics@sirmv.edu.in', role: 'HOD', label: 'HOD Physics', title: 'Department Head' },
-      { email: 'lecturer@sirmv.edu.in', role: 'TEACHER', label: 'Faculty Lecturer', title: 'Teaching Faculty' },
-      { email: 'attender@sirmv.edu.in', role: 'FLOOR_ATTENDER', label: 'Floor Attender', title: 'Academic Operations' },
-      { email: 'staff@sirmv.edu.in', role: 'NON_TEACHING_STAFF', label: 'Office Staff', title: 'Administration' },
-      { email: 'warden@sirmv.edu.in', role: 'WARDEN', label: 'Hostel Warden', title: 'Residential Services' },
-      { email: 'headwarden@sirmv.edu.in', role: 'HEAD_WARDEN', label: 'Head Warden', title: 'Hostel Administration' },
-      { email: 'student@sirmv.edu.in', role: 'STUDENT', label: 'Student Portal', title: 'PU Student' },
-      { email: 'parent@sirmv.edu.in', role: 'PARENT', label: 'Parent Portal', title: 'Guardian' }
-    ];
-
-    return res.json({ accounts, defaultPassword: '123456' });
   } catch (err: any) {
     return res.status(500).json({ error: err.message });
   }

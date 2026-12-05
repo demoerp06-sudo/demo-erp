@@ -42,7 +42,6 @@ export const OutpassSystem: React.FC = () => {
 
   // OTP Verification State
   const [otpCode, setOtpCode] = useState('');
-  const [simulatedOtp, setSimulatedOtp] = useState<string | null>(null);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
   const [parentVerified, setParentVerified] = useState(false);
 
@@ -61,7 +60,7 @@ export const OutpassSystem: React.FC = () => {
   const [searchFilter, setSearchFilter] = useState('');
 
   // Printable Pass State
-  const [printableOutpassId, setPrintableOutpassId] = useState<string>('op-1001');
+  const [printableOutpassId, setPrintableOutpassId] = useState<string>('');
   const [printableData, setPrintableData] = useState<any | null>(null);
 
   // Camera Modal State
@@ -92,7 +91,7 @@ export const OutpassSystem: React.FC = () => {
         setStudents(res.students || []);
         if (res.students?.length > 0) {
           setSelectedStudentId(res.students[0].id);
-          setParentPhone(res.students[0].parent_phone || '9845012345');
+          setParentPhone(res.students[0].parent_phone || '');
         }
       } catch (err: any) {}
     }
@@ -173,8 +172,7 @@ export const OutpassSystem: React.FC = () => {
       setSuccessMessage(res.message);
 
       // Auto-trigger OTP send
-      const otpRes = await apiFetch<any>(`/outpass/${res.outpassId}/send-otp`, { method: 'POST' });
-      setSimulatedOtp(otpRes.simulatedOtp);
+      await apiFetch<any>(`/outpass/${res.outpassId}/send-otp`, { method: 'POST' });
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
@@ -508,13 +506,7 @@ export const OutpassSystem: React.FC = () => {
               <div className="space-y-4 text-xs">
                 <div className="p-3.5 bg-indigo-50/70 border border-indigo-100 rounded-xl text-indigo-900">
                   <p className="font-bold">OTP Sent to Parent</p>
-                  <p className="text-[11px] text-indigo-700 mt-0.5">Mobile: {parentPhone}</p>
-                  {simulatedOtp && (
-                    <div className="mt-2 p-2 bg-white rounded-lg border border-indigo-200 font-mono text-center">
-                      <span className="text-[10px] text-slate-500 block">Simulated SMS Code (Dev Mode)</span>
-                      <strong className="text-lg text-indigo-600 tracking-widest">{simulatedOtp}</strong>
-                    </div>
-                  )}
+                  <p className="text-[11px] text-indigo-700 mt-0.5">Mobile: {parentPhone || 'Registered Parent Number'}</p>
                 </div>
 
                 <div>
@@ -700,7 +692,11 @@ export const OutpassSystem: React.FC = () => {
                 <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 text-center space-y-2">
                   <span className="text-[11px] font-bold text-slate-500 block">Enrolled Student</span>
                   <div className="w-24 h-24 mx-auto rounded-2xl bg-white border border-slate-200 overflow-hidden">
-                    <img src={verifiedOutpass.student_photo || '/avatars/student_rahul.png'} alt="Student" className="w-full h-full object-cover" />
+                    {verifiedOutpass.student_photo ? (
+                      <img src={verifiedOutpass.student_photo} alt="Student" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-10 h-10 mx-auto mt-6 text-slate-500" />
+                    )}
                   </div>
                   <div className="font-bold text-slate-900 text-xs">{verifiedOutpass.student_name}</div>
                   <div className="font-mono text-[10px] text-slate-500">{verifiedOutpass.register_number}</div>

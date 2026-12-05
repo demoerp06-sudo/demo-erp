@@ -1,28 +1,15 @@
 import { useBrand } from '../context/BrandContext';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Lock, Mail, Sparkles, LogIn, AlertCircle } from 'lucide-react';
+import { Lock, Mail, LogIn, AlertCircle } from 'lucide-react';
 
 export const LoginModal: React.FC = () => {
-  const { login, quickSwitchUser } = useAuth();
+  const { login } = useAuth();
   const { brand } = useBrand();
-  const [identifier, setIdentifier] = useState('admin.demo@college.test');
-  const [password, setPassword] = useState('Demo@12345');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-
-  const demoAccounts = [
-    { email: 'admin.demo@college.test', role: 'ADMIN', label: 'Admin', color: 'bg-purple-100 text-purple-800' },
-    { email: 'principal.demo@college.test', role: 'PRINCIPAL', label: 'Principal', color: 'bg-emerald-100 text-emerald-800' },
-    { email: 'hod.demo@college.test', role: 'HOD', label: 'HOD Physics', color: 'bg-blue-100 text-blue-800' },
-    { email: 'teacher.demo@college.test', role: 'TEACHER', label: 'Teacher', color: 'bg-amber-100 text-amber-800' },
-    { email: 'floor.demo@college.test', role: 'FLOOR_ATTENDER', label: 'Floor Attender', color: 'bg-orange-100 text-orange-800' },
-    { email: 'staff.demo@college.test', role: 'NON_TEACHING_STAFF', label: 'Non-Teaching', color: 'bg-indigo-100 text-indigo-800' },
-    { email: 'warden.demo@college.test', role: 'WARDEN', label: 'Hostel Warden', color: 'bg-teal-100 text-teal-800' },
-    { email: 'headwarden.demo@college.test', role: 'HEAD_WARDEN', label: 'Head Warden', color: 'bg-emerald-100 text-emerald-900' },
-    { email: 'student.demo@college.test', role: 'STUDENT', label: 'Student', color: 'bg-cyan-100 text-cyan-800' },
-    { email: 'parent.demo@college.test', role: 'PARENT', label: 'Parent', color: 'bg-pink-100 text-pink-800' }
-  ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,18 +19,6 @@ export const LoginModal: React.FC = () => {
       await login(identifier, password);
     } catch (err: any) {
       setError(err.message || 'Invalid login credentials. Please try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (email: string) => {
-    setError(null);
-    setLoading(true);
-    try {
-      await quickSwitchUser(email);
-    } catch (err: any) {
-      setError(err.message || 'Failed to sign in with demo account.');
     } finally {
       setLoading(false);
     }
@@ -62,7 +37,7 @@ export const LoginModal: React.FC = () => {
             <span className="text-[11px] font-bold text-slate-700 ml-1">{brand.collegeName.toUpperCase()}</span>
           </div>
           <h2 className="text-xl font-black text-slate-900 font-heading">Sign In to {brand.tagline}</h2>
-          <p className="text-xs text-slate-500 mt-1">Enter your institutional credentials or choose a demo persona below</p>
+          <p className="text-xs text-slate-500 mt-1">Enter your institutional credentials to continue</p>
         </div>
 
         <div className="p-6 space-y-6">
@@ -83,7 +58,7 @@ export const LoginModal: React.FC = () => {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="e.g. admin.demo@college.test"
+                  placeholder="Enter institutional email or username"
                   required
                   className="w-full pl-9 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:bg-white transition"
                 />
@@ -114,37 +89,6 @@ export const LoginModal: React.FC = () => {
               <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
             </button>
           </form>
-
-          {/* Quick Demo Personas */}
-          <div className="pt-4 border-t border-slate-100">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                Instant Demo Personas (1-Click)
-              </span>
-              <span className="text-[10px] font-mono text-slate-500">Demo@12345</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {demoAccounts.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  onClick={() => handleQuickLogin(account.email)}
-                  disabled={loading}
-                  className="p-2 text-left rounded-xl border border-slate-200 hover:border-blue-300 hover:bg-blue-50/40 transition flex items-center justify-between group"
-                >
-                  <div className="truncate mr-2">
-                    <div className="text-xs font-bold text-slate-800 group-hover:text-blue-700 truncate">{account.label}</div>
-                    <div className="text-[10px] text-slate-500 font-mono truncate">{account.email.split('@')[0]}</div>
-                  </div>
-                  <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded shrink-0 ${account.color}`}>
-                    {account.role}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>

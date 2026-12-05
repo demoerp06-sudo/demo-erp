@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { baseCalendar } from './calendarData';
 import { Chip, Card } from './ui';
-import { SLOTS, getStaff, getTimetables } from './sampleData';
 
 // One scheduled period in a normal week. dow: 0 = Monday ... 5 = Saturday.
 export interface Period { dept: string; dow: number; minutes: number; teacher?: string }
@@ -9,18 +7,9 @@ export interface Period { dept: string; dow: number; minutes: number; teacher?: 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-const holidaySet = (): Set<string> => {
-  const out = new Set<string>();
-  baseCalendar().filter((e) => e.event_type === 'HOLIDAY').forEach((e) => {
-    const end = new Date(`${e.end_date || e.event_date}T00:00:00`);
-    for (let d = new Date(`${e.event_date}T00:00:00`); d <= end; d.setDate(d.getDate() + 1)) out.add(iso(d));
-  });
-  return out;
-};
-
-// How many times each weekday (Mon..Sat) is a teaching day between two dates, leaving out Sundays and listed holidays.
-export const teachingDays = (from: Date, to: Date): number[] => {
-  const counts = [0, 0, 0, 0, 0, 0]; const off = holidaySet();
+// How many times each weekday (Mon..Sat) is a teaching day between two dates, leaving out Sundays and any provided holidays.
+export const teachingDays = (from: Date, to: Date, off: Set<string> = new Set()): number[] => {
+  const counts = [0, 0, 0, 0, 0, 0];
   for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
     const dow = (d.getDay() + 6) % 7;
     if (dow < 6 && !off.has(iso(d))) counts[dow]++;
@@ -100,19 +89,6 @@ export const DeptWorkload: React.FC<{ periods: Period[]; title?: string; subject
       )}
     </Card>
   );
-};
-
-// ---- adapters ----
-const classMinutes = SLOTS.filter((s) => s.kind === 'class').map((s) => toMinutes(s.start, s.end));
-
-export const sectionPeriods = (sectionId: string): Period[] => {
-  const grid = getTimetables().get(sectionId); const staff = getStaff(); if (!grid) return [];
-  return grid.flatMap((row, dow) => row.map((c, p) => ({ dept: c.subject as string, dow, minutes: classMinutes[p] ?? 50, teacher: staff.find((s) => s.id === c.staffId)?.name })));
-};
-export const collegePeriods = (): Period[] => [...getTimetables().keys()].flatMap(sectionPeriods);
-export const teacherPeriods = (staffId: string): Period[] => {
-  const staff = getStaff().find((s) => s.id === staffId);
-  return [...getTimetables().values()].flatMap((grid) => grid.flatMap((row, dow) => row.flatMap((c, p) => (c.staffId === staffId ? [{ dept: staff?.subject ?? c.subject, dow, minutes: classMinutes[p] ?? 50, teacher: staff?.name }] : []))));
 };
 
 interface ApiEntry { day_of_week: string; start_time: string; end_time: string; subject_name: string; teacher_name?: string }

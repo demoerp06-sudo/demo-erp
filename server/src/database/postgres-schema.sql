@@ -1,6 +1,6 @@
--- SIR MV PU College PostgreSQL Database Schema
+-- SIR MV PU College PostgreSQL Database Schema (Consolidated)
 -- Multi-branch support: Davangere, Shivamogga, Ballari
--- Compatible with PostgreSQL 14+ / Neon Serverless Postgres
+-- Compatible with PostgreSQL 14+ / Supabase / Neon Postgres
 
 -- 1. Branches
 CREATE TABLE IF NOT EXISTS branches (
@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS users (
   branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
   username VARCHAR(128) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role VARCHAR(32) NOT NULL CHECK(role IN ('ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'FLOOR_ATTENDER', 'NON_TEACHING_STAFF', 'GATE_STAFF', 'WARDEN', 'HEAD_WARDEN', 'STUDENT', 'PARENT')),
+  role VARCHAR(32) NOT NULL CHECK(role IN ('ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'FLOOR_ATTENDER', 'NON_TEACHING_STAFF', 'GATE_STAFF', 'WARDEN', 'HEAD_WARDEN', 'STUDENT', 'PARENT', 'EXAM_DEPARTMENT')),
   name VARCHAR(128) NOT NULL,
   email VARCHAR(128),
   phone VARCHAR(64),
@@ -100,8 +100,10 @@ CREATE TABLE IF NOT EXISTS rooms (
   room_number VARCHAR(64) NOT NULL,
   floor INTEGER NOT NULL,
   building VARCHAR(128) DEFAULT 'Main Academic Block',
+  campus VARCHAR(80),
   capacity INTEGER DEFAULT 60
 );
+ALTER TABLE rooms ADD COLUMN IF NOT EXISTS campus VARCHAR(80);
 
 -- Assigned classroom for a section (added here, after `rooms`, since
 -- `sections` is declared earlier in this file and can't forward-reference it
@@ -632,16 +634,353 @@ CREATE TABLE IF NOT EXISTS floor_issues (
 );
 CREATE INDEX IF NOT EXISTS idx_floor_issues_branch ON floor_issues(branch_id, status);
 
--- 25. Exam room class/section assignment. The exam-management module's own
--- tables (exam_room_configs, pu_exams, exam_sessions, etc.) live in the
--- standalone add-exam-management-schema.sql migration rather than here, so
--- these are guarded with IF EXISTS: they apply once that migration has been
--- run, and are a no-op (not an error) on a fresh install that hasn't run it
--- yet. Lets exam staff explicitly specify which class/section a classroom
--- belongs to, so the 3D exam building view always shows a label per room and
--- automatic room allocation can prioritize a batch's own room even when the
--- regular teaching timetable has no entries for it yet.
-ALTER TABLE IF EXISTS exam_room_configs
-  ADD COLUMN IF NOT EXISTS assigned_class_id VARCHAR(64) REFERENCES classes(id) ON DELETE SET NULL;
-ALTER TABLE IF EXISTS exam_room_configs
-  ADD COLUMN IF NOT EXISTS assigned_section_id VARCHAR(64) REFERENCES sections(id) ON DELETE SET NULL;
+-- 25. Exam Management Module (PU-level examinations, rooms, seating, invigilation, attendance, QR)
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (
+  role IN (
+    'ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'FLOOR_ATTENDER',
+    'NON_TEACHING_STAFF', 'GATE_STAFF', 'WARDEN', 'HEAD_WARDEN',
+    'STUDENT', 'PARENT', 'EXAM_DEPARTMENT'
+  )
+);
+
+CREATE TABLE IF NOT EXISTS exam_room_configs (
+  room_id VARCHAR(64) PRIMARY KEY REFERENCES rooms(id) ON DELETE CASCADE,
+  benches INTEGER NOT NULL DEFAULT 15,
+  seats_per_bench INTEGER NOT NULL DEFAULT 3,
+  is_available_for_exams INTEGER NOT NULL DEFAULT 1,
+  assigned_class_id VARCHAR(64) REFERENCES classes(id) ON DELETE SET NULL,
+  assigned_section_id VARCHAR(64) REFERENCES sections(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE exam_room_configs ADD COLUMN IF NOT EXISTS assigned_class_id VARCHAR(64) REFERENCES classes(id) ON DELETE SET NULL;
+ALTER TABLE exam_room_configs ADD COLUMN IF NOT EXISTS assigned_section_id VARCHAR(64) REFERENCES sections(id) ON DELETE SET NULL;
+
+CREATE TABLE IF NOT EXISTS pu_exams (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  academic_year_id VARCHAR(64) NOT NULL REFERENCES academic_years(id) ON DELETE RESTRICT,
+  name VARCHAR(255) NOT NULL,
+  pu_level VARCHAR(8) NOT NULL CHECK (pu_level IN ('1 PU', '2 PU')),
+  instructions TEXT,
+  seating_layout VARCHAR(16) NOT NULL DEFAULT 'ZIGZAG' CHECK (seating_layout IN ('ZIGZAG', 'USHAPE')),
+  separate_same_class INTEGER NOT NULL DEFAULT 1,
+  status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' CHECK (status IN (
+    'DRAFT', 'ROOMS_SELECTED', 'STUDENTS_ALLOCATED',
+    'INVIGILATORS_ALLOCATED', 'READY_TO_PUBLISH', 'PUBLISHED'
+  )),
+  created_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  published_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS exam_batches (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_id VARCHAR(64) NOT NULL REFERENCES pu_exams(id) ON DELETE CASCADE,
+  class_id VARCHAR(64) NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  section_id VARCHAR(64) NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  UNIQUE(exam_id, class_id, section_id)
+);
+
+CREATE TABLE IF NOT EXISTS exam_sessions (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_id VARCHAR(64) NOT NULL REFERENCES pu_exams(id) ON DELETE CASCADE,
+  subject_id VARCHAR(64) NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  exam_date DATE NOT NULL,
+  start_time VARCHAR(16) NOT NULL,
+  end_time VARCHAR(16) NOT NULL,
+  reporting_time VARCHAR(16),
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS exam_room_allocations (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_session_id VARCHAR(64) NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  room_id VARCHAR(64) NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  is_priority_room INTEGER NOT NULL DEFAULT 0,
+  priority_class_id VARCHAR(64) REFERENCES classes(id) ON DELETE SET NULL,
+  priority_section_id VARCHAR(64) REFERENCES sections(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(exam_session_id, room_id)
+);
+
+CREATE TABLE IF NOT EXISTS exam_student_allocations (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_session_id VARCHAR(64) NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  student_id VARCHAR(64) NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+  room_id VARCHAR(64) NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  class_id VARCHAR(64) NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  section_id VARCHAR(64) NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  bench_number INTEGER NOT NULL,
+  seat_number INTEGER NOT NULL,
+  row_number INTEGER,
+  attendance_status VARCHAR(16) NOT NULL DEFAULT 'PENDING' CHECK (attendance_status IN ('PENDING', 'PRESENT', 'ABSENT')),
+  marked_by VARCHAR(64) REFERENCES teacher_profiles(id) ON DELETE SET NULL,
+  marked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(exam_session_id, student_id),
+  UNIQUE(exam_session_id, room_id, seat_number)
+);
+ALTER TABLE exam_student_allocations ADD COLUMN IF NOT EXISTS attendance_status VARCHAR(16) NOT NULL DEFAULT 'PENDING';
+ALTER TABLE exam_student_allocations ADD COLUMN IF NOT EXISTS marked_by VARCHAR(64) REFERENCES teacher_profiles(id) ON DELETE SET NULL;
+ALTER TABLE exam_student_allocations ADD COLUMN IF NOT EXISTS marked_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS exam_invigilator_requests (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_session_id VARCHAR(64) NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  department_id VARCHAR(64) NOT NULL REFERENCES departments(id) ON DELETE CASCADE,
+  required_count INTEGER NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'PARTIAL', 'FULFILLED')),
+  requested_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  requested_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS exam_invigilator_assignments (
+  id VARCHAR(64) PRIMARY KEY,
+  exam_session_id VARCHAR(64) NOT NULL REFERENCES exam_sessions(id) ON DELETE CASCADE,
+  room_id VARCHAR(64) NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+  teacher_id VARCHAR(64) NOT NULL REFERENCES teacher_profiles(id) ON DELETE CASCADE,
+  assigned_via VARCHAR(16) NOT NULL DEFAULT 'MANUAL' CHECK (assigned_via IN ('AUTO', 'MANUAL', 'HOD')),
+  request_id VARCHAR(64) REFERENCES exam_invigilator_requests(id) ON DELETE SET NULL,
+  qr_token VARCHAR(64),
+  qr_token_generated_at TIMESTAMPTZ,
+  duty_attendance_status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+  duty_marked_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  duty_marked_at TIMESTAMPTZ,
+  assigned_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(exam_session_id, room_id)
+);
+ALTER TABLE exam_invigilator_assignments ADD COLUMN IF NOT EXISTS qr_token VARCHAR(64);
+ALTER TABLE exam_invigilator_assignments ADD COLUMN IF NOT EXISTS qr_token_generated_at TIMESTAMPTZ;
+ALTER TABLE exam_invigilator_assignments ADD COLUMN IF NOT EXISTS duty_attendance_status VARCHAR(16) NOT NULL DEFAULT 'PENDING';
+ALTER TABLE exam_invigilator_assignments ADD COLUMN IF NOT EXISTS duty_marked_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE exam_invigilator_assignments ADD COLUMN IF NOT EXISTS duty_marked_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS exam_invigilator_request_selections (
+  id VARCHAR(64) PRIMARY KEY,
+  request_id VARCHAR(64) NOT NULL REFERENCES exam_invigilator_requests(id) ON DELETE CASCADE,
+  teacher_id VARCHAR(64) NOT NULL REFERENCES teacher_profiles(id) ON DELETE CASCADE,
+  selected_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  selected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(request_id, teacher_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_exam_sessions_exam ON exam_sessions(exam_id);
+CREATE INDEX IF NOT EXISTS idx_exam_room_allocations_session ON exam_room_allocations(exam_session_id);
+CREATE INDEX IF NOT EXISTS idx_exam_student_allocations_session ON exam_student_allocations(exam_session_id);
+CREATE INDEX IF NOT EXISTS idx_exam_student_allocations_student ON exam_student_allocations(student_id);
+CREATE INDEX IF NOT EXISTS idx_exam_student_allocations_attendance ON exam_student_allocations(exam_session_id, attendance_status);
+CREATE INDEX IF NOT EXISTS idx_exam_invigilator_assignments_session ON exam_invigilator_assignments(exam_session_id);
+CREATE INDEX IF NOT EXISTS idx_exam_invigilator_assignments_teacher ON exam_invigilator_assignments(teacher_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_exam_invigilator_assignments_qr_token ON exam_invigilator_assignments(qr_token) WHERE qr_token IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_exam_batches_exam ON exam_batches(exam_id);
+CREATE INDEX IF NOT EXISTS idx_exam_invig_req_selections_request ON exam_invigilator_request_selections(request_id);
+
+-- 26. Timetable Generator Module
+CREATE TABLE IF NOT EXISTS timetable_configs (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  academic_year_id VARCHAR(64) NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+  name VARCHAR(255) NOT NULL,
+  working_days TEXT NOT NULL,
+  college_start_time VARCHAR(16) NOT NULL,
+  college_end_time VARCHAR(16) NOT NULL,
+  period_duration_minutes INTEGER NOT NULL DEFAULT 45,
+  breaks_json TEXT,
+  use_room_allocation INTEGER DEFAULT 1,
+  status VARCHAR(32) NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'ACTIVE', 'ARCHIVED')),
+  created_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS subject_requirements (
+  id VARCHAR(64) PRIMARY KEY,
+  config_id VARCHAR(64) NOT NULL REFERENCES timetable_configs(id) ON DELETE CASCADE,
+  subject_id VARCHAR(64) NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  class_id VARCHAR(64) NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  section_id VARCHAR(64) NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  periods_per_week INTEGER NOT NULL,
+  avoid_repeat_same_day INTEGER DEFAULT 1,
+  UNIQUE(config_id, subject_id, class_id, section_id)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_availability (
+  id VARCHAR(64) PRIMARY KEY,
+  config_id VARCHAR(64) NOT NULL REFERENCES timetable_configs(id) ON DELETE CASCADE,
+  teacher_id VARCHAR(64) NOT NULL REFERENCES teacher_profiles(id) ON DELETE CASCADE,
+  available_days TEXT NOT NULL,
+  max_hours_per_week INTEGER NOT NULL,
+  UNIQUE(config_id, teacher_id)
+);
+
+CREATE TABLE IF NOT EXISTS teacher_unavailable_periods (
+  id VARCHAR(64) PRIMARY KEY,
+  config_id VARCHAR(64) NOT NULL REFERENCES timetable_configs(id) ON DELETE CASCADE,
+  teacher_id VARCHAR(64) NOT NULL REFERENCES teacher_profiles(id) ON DELETE CASCADE,
+  day_of_week VARCHAR(32) NOT NULL,
+  period_number INTEGER NOT NULL,
+  UNIQUE(config_id, teacher_id, day_of_week, period_number)
+);
+
+CREATE TABLE IF NOT EXISTS timetable_drafts (
+  id VARCHAR(64) PRIMARY KEY,
+  config_id VARCHAR(64) NOT NULL REFERENCES timetable_configs(id) ON DELETE CASCADE,
+  status VARCHAR(32) NOT NULL DEFAULT 'DRAFT' CHECK(status IN ('DRAFT', 'GENERATED', 'CONFLICTS_FOUND', 'READY_FOR_APPROVAL', 'PUBLISHED')),
+  issues_json TEXT,
+  generated_at TIMESTAMPTZ,
+  published_at TIMESTAMPTZ,
+  published_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS timetable_draft_entries (
+  id VARCHAR(64) PRIMARY KEY,
+  draft_id VARCHAR(64) NOT NULL REFERENCES timetable_drafts(id) ON DELETE CASCADE,
+  day_of_week VARCHAR(32) NOT NULL,
+  period_number INTEGER NOT NULL,
+  start_time VARCHAR(16) NOT NULL,
+  end_time VARCHAR(16) NOT NULL,
+  subject_id VARCHAR(64) NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+  class_id VARCHAR(64) NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  section_id VARCHAR(64) NOT NULL REFERENCES sections(id) ON DELETE CASCADE,
+  batch_id VARCHAR(64) NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+  room_id VARCHAR(64) REFERENCES rooms(id) ON DELETE SET NULL,
+  teacher_id VARCHAR(64) NOT NULL REFERENCES teacher_profiles(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_subject_requirements_config ON subject_requirements(config_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_availability_config ON teacher_availability(config_id);
+CREATE INDEX IF NOT EXISTS idx_teacher_unavailable_config ON teacher_unavailable_periods(config_id, teacher_id);
+CREATE INDEX IF NOT EXISTS idx_timetable_drafts_config ON timetable_drafts(config_id);
+CREATE INDEX IF NOT EXISTS idx_draft_entries_draft ON timetable_draft_entries(draft_id, day_of_week, period_number);
+CREATE INDEX IF NOT EXISTS idx_draft_entries_teacher ON timetable_draft_entries(draft_id, teacher_id);
+CREATE INDEX IF NOT EXISTS idx_draft_entries_class ON timetable_draft_entries(draft_id, class_id, section_id);
+
+-- 27. SMS Notification Workflow
+CREATE TABLE IF NOT EXISTS sms_logs (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  recipient_phone VARCHAR(32) NOT NULL,
+  recipient_name VARCHAR(255),
+  trigger_type VARCHAR(64) NOT NULL,
+  message TEXT NOT NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'SENT' CHECK (status IN ('SENT', 'FAILED')),
+  related_entity_type VARCHAR(64),
+  related_entity_id VARCHAR(64),
+  sent_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  sent_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_sms_logs_branch ON sms_logs(branch_id, sent_at DESC);
+
+CREATE TABLE IF NOT EXISTS sms_workflow_settings (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  trigger_key VARCHAR(64) NOT NULL,
+  is_enabled INTEGER NOT NULL DEFAULT 1,
+  UNIQUE(branch_id, trigger_key)
+);
+
+INSERT INTO sms_workflow_settings (id, branch_id, trigger_key, is_enabled)
+SELECT b.id || '-' || t.trigger_key, b.id, t.trigger_key, 1
+FROM branches b
+CROSS JOIN (VALUES
+  ('ATTENDANCE_ABSENT'),
+  ('OUTPASS_APPROVED'),
+  ('OUTPASS_REJECTED'),
+  ('OUTPASS_STUDENT_EXIT'),
+  ('OUTPASS_STUDENT_RETURN'),
+  ('GRIEVANCE_RESPONDED'),
+  ('TEST_SCHEDULED')
+) AS t(trigger_key)
+ON CONFLICT (branch_id, trigger_key) DO NOTHING;
+
+-- 28. Student Portal (Hostel Grievances, Room Maintenance & Cleaning Schedule)
+CREATE TABLE IF NOT EXISTS grievances (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  student_id VARCHAR(64) NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+  category VARCHAR(64) DEFAULT 'GENERAL',
+  subject VARCHAR(255) NOT NULL,
+  description TEXT NOT NULL,
+  status VARCHAR(32) DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED')),
+  response TEXT,
+  responded_by VARCHAR(64) REFERENCES users(id) ON DELETE SET NULL,
+  responded_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_grievances_branch ON grievances(branch_id, status);
+CREATE INDEX IF NOT EXISTS idx_grievances_student ON grievances(student_id);
+
+CREATE TABLE IF NOT EXISTS hostel_maintenance_requests (
+  id VARCHAR(64) PRIMARY KEY,
+  branch_id VARCHAR(64) NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+  student_id VARCHAR(64) NOT NULL REFERENCES student_profiles(id) ON DELETE CASCADE,
+  room_id VARCHAR(64) NOT NULL REFERENCES hostel_rooms(id) ON DELETE CASCADE,
+  category VARCHAR(32) DEFAULT 'MAINTENANCE' CHECK (category IN ('CLEANING', 'MAINTENANCE', 'ELECTRICAL', 'PLUMBING', 'FURNITURE', 'OTHER')),
+  description TEXT NOT NULL,
+  status VARCHAR(32) DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED')),
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_hostel_maint_branch ON hostel_maintenance_requests(branch_id, status);
+CREATE INDEX IF NOT EXISTS idx_hostel_maint_room ON hostel_maintenance_requests(room_id);
+
+CREATE TABLE IF NOT EXISTS hostel_cleaning_schedule (
+  id VARCHAR(64) PRIMARY KEY,
+  block_id VARCHAR(64) NOT NULL REFERENCES hostel_blocks(id) ON DELETE CASCADE,
+  day_of_week VARCHAR(16) NOT NULL,
+  task VARCHAR(255) NOT NULL,
+  time_slot VARCHAR(64) DEFAULT 'Morning (7:00 - 9:00 AM)',
+  UNIQUE (block_id, day_of_week, task)
+);
+
+-- 29. Parent Connect (Calling schedule, call history, WebRTC signals, blocklist)
+CREATE TABLE IF NOT EXISTS pc_schedule (
+  day_of_week INTEGER PRIMARY KEY CHECK (day_of_week BETWEEN 0 AND 6),
+  start_time VARCHAR(5) NOT NULL DEFAULT '06:00',
+  end_time VARCHAR(5) NOT NULL DEFAULT '22:00',
+  max_duration_minutes INTEGER NOT NULL DEFAULT 15,
+  is_active INTEGER NOT NULL DEFAULT 1
+);
+INSERT INTO pc_schedule (day_of_week) SELECT g FROM generate_series(0, 6) g ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS pc_calls (
+  id VARCHAR(64) PRIMARY KEY,
+  student_user_id VARCHAR(64) NOT NULL,
+  parent_user_id VARCHAR(64) NOT NULL,
+  caller_user_id VARCHAR(64) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'ringing',
+  initiated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  started_at TIMESTAMPTZ,
+  ended_at TIMESTAMPTZ,
+  duration_seconds INTEGER DEFAULT 0,
+  end_reason VARCHAR(64)
+);
+
+CREATE TABLE IF NOT EXISTS pc_signals (
+  id BIGSERIAL PRIMARY KEY,
+  call_id VARCHAR(64) NOT NULL,
+  to_user_id VARCHAR(64) NOT NULL,
+  type VARCHAR(16) NOT NULL,
+  payload TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS pc_blocked (
+  student_user_id VARCHAR(64) PRIMARY KEY,
+  reason TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_pc_signals_to ON pc_signals(to_user_id, id);
+CREATE INDEX IF NOT EXISTS idx_pc_calls_users ON pc_calls(student_user_id, parent_user_id);
+
+-- 30. Paper Studio Shared Store
+CREATE TABLE IF NOT EXISTS ps_docs (
+  kind TEXT NOT NULL,
+  id TEXT NOT NULL,
+  data JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_by TEXT,
+  PRIMARY KEY (kind, id)
+);

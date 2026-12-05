@@ -124,8 +124,9 @@ staffRouter.post('/', authenticate, requireRoles('ADMIN', 'PRINCIPAL'), async (r
     const branchId = req.user!.branch_id;
     const userId = 'usr-' + crypto.randomUUID();
     const finalUsername = username || email?.split('@')[0] || name.toLowerCase().replace(/\s+/g, '.');
-    const finalEmail = email || `${finalUsername}@college.test`;
-    const passwordHash = await bcrypt.hash(password || 'Demo@12345', 10);
+    const finalEmail = email || null;
+    const rawPassword = password && String(password).trim() ? String(password) : crypto.randomBytes(16).toString('hex');
+    const passwordHash = await bcrypt.hash(rawPassword, 10);
 
     await execute(`
       INSERT INTO users (id, branch_id, role, staff_category, username, email, password_hash, name, phone, is_active)

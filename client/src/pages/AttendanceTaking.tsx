@@ -23,7 +23,7 @@ interface AttendanceTakingProps {
 }
 
 export const AttendanceTaking: React.FC<AttendanceTakingProps> = ({
-  lectureSessionId = 'lec-session-101'
+  lectureSessionId = ''
 }) => {
   const [data, setData] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);
@@ -37,6 +37,10 @@ export const AttendanceTaking: React.FC<AttendanceTakingProps> = ({
   const [isFinalized, setIsFinalized] = useState(false);
 
   const loadAttendanceData = async () => {
+    if (!lectureSessionId) {
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const res = await apiFetch<any>(`/attendance/lecture/${lectureSessionId}`);
