@@ -4,7 +4,7 @@ import { pgPool } from '../server/src/database/postgres';
 
 async function runAllTests() {
   console.log('===============================================================');
-  console.log('🧪 RUNNING SIR MV PU COLLEGE NEON POSTGRESQL INTEGRATION SUITE');
+  console.log('🧪 RUNNING DEMO ERP POSTGRESQL INTEGRATION SUITE');
   console.log('🏢 Campuses: Davangere, Shivamogga, Ballari');
   console.log('===============================================================');
 
@@ -28,9 +28,9 @@ async function runAllTests() {
   console.log('\n--- 1. Multi-Branch Structure ---');
   const branches = await query('SELECT * FROM branches');
   assert(branches.length === 3, 'All 3 campuses exist (Davangere, Shivamogga, Ballari)');
-  assert(branches.some((b: any) => b.code === 'SIRMV-DVG'), 'Davangere campus properly configured');
-  assert(branches.some((b: any) => b.code === 'SIRMV-SMG'), 'Shivamogga campus properly configured');
-  assert(branches.some((b: any) => b.code === 'SIRMV-BLY'), 'Ballari campus properly configured');
+  assert(branches.some((b: any) => b.code === 'DEMOERP-DVG'), 'Davangere campus properly configured');
+  assert(branches.some((b: any) => b.code === 'DEMOERP-SMG'), 'Shivamogga campus properly configured');
+  assert(branches.some((b: any) => b.code === 'DEMOERP-BLY'), 'Ballari campus properly configured');
 
   // --- TEST 2: Users & Roles ---
   console.log('\n--- 2. Users & Roles ---');
