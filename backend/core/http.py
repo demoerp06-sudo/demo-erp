@@ -84,6 +84,11 @@ class Req:
 class Router:
     def __init__(self):
         self.routes = []   # (method, regex, keys, middlewares, handler)
+        self.before = []   # router.use(fn): runs before every route of this router
+
+    def use(self, fn):
+        self.before.append(fn)
+        return fn
 
     def _add(self, method, path, mws):
         keys = re.findall(r':(\w+)', path)
@@ -119,3 +124,21 @@ def js_num(v):
         return int(f) if f.is_integer() else f
     except (TypeError, ValueError):
         return None
+
+
+def today_str():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%d')
+
+
+def now_iso():
+    return _iso(dt.datetime.now(dt.timezone.utc))
+
+
+DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+
+def day_of_week(date_str):
+    """Weekday name for 'YYYY-MM-DD' (Sunday folded to Monday, as the Express code does)."""
+    d = dt.date.fromisoformat(str(date_str)[:10])
+    n = DAY_NAMES[(d.weekday() + 1) % 7]
+    return 'Monday' if n == 'Sunday' else n

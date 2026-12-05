@@ -32,6 +32,8 @@ def api_entry(request, rest=None):
                 if method != request.method or not m:
                     continue
                 req = Req(request, dict(zip(keys, m.groups())))
+                for b in router.before:
+                    b(req)
                 for mw in mws:
                     mw(req)
                 out = fn(req)

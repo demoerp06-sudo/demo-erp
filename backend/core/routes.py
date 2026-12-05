@@ -1,7 +1,7 @@
 """Mount every router at the same prefixes as server/src/index.ts (order matters, like Express)."""
 from .http import mount
 from apps import (auth, branches, audit, branding, calendar, counselling, discipline, floor_issues,
-                  grievances, announcements, batches, classes, notifications, students, attendance, evening_study, lectures, staff, tests)  # noqa
+                  grievances, announcements, batches, classes, notifications, students, attendance, evening_study, lectures, staff, tests, teachers, hostel, outpass, substitutions, floor_attender, board_marks, parent_connect, question_papers, paper_studio, reports, timetable_generator, exam_management)  # noqa
 
 mount('/auth', auth.router)
 mount('/branches', branches.router)
@@ -22,3 +22,15 @@ mount('/evening-study', evening_study.router)
 mount('/lectures', lectures.router)
 mount('/staff', staff.router)
 mount('/tests', tests.router)
+mount('/teachers', teachers.router)
+mount('/hostel', hostel.router)
+mount('/outpass', outpass.router)
+mount('/substitutions', substitutions.router)
+mount('/floor-attender', floor_attender.router)
+mount('/board-marks', board_marks.router)
+mount('/parent-connect', parent_connect.router)
+mount('/question-papers', question_papers.router)
+mount('/paper-studio', paper_studio.router)
+mount('/reports', reports.router)
+mount('/timetable-generator', timetable_generator.router)
+mount('/exam-management', exam_management.router)
