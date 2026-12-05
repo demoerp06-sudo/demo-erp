@@ -1,7 +1,21 @@
 # Dependencies
 node_modules/
 client/node_modules/
-server/node_modules/
+
+# Python / Django / Celery
+.venv/
+venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+celerybeat-schedule*
+backend/staticfiles/
+backend/media/
 
 # Production build outputs
 dist/
@@ -19,8 +33,11 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+backend/.env
 
-# SQLite temporary journal/wal
+# SQLite databases & temporary journal/wal (never commit SQLite files)
+*.sqlite
+*.sqlite3
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal

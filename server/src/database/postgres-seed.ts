@@ -36,9 +36,9 @@ export async function seedPostgresDatabase() {
         principal_name = EXCLUDED.principal_name;
     `;
 
-    await upsert(branchSql, ['branch-dvg', 'SIR MV PU College - Davangere', 'SIRMV-DVG', 'Davangere', 'MCC B Block, Kuvempu Road, Davangere, Karnataka 577004', '08192-234567', 'info.dvg@sirmv.edu.in', 'Dr. B. N. Vishwanath'], 'branches');
-    await upsert(branchSql, ['branch-smg', 'SIR MV PU College - Shivamogga', 'SIRMV-SMG', 'Shivamogga', 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201', '08182-278901', 'info.smg@sirmv.edu.in', 'Prof. K. R. Suresh'], 'branches');
-    await upsert(branchSql, ['branch-bly', 'SIR MV PU College - Ballari', 'SIRMV-BLY', 'Ballari', 'Cantonment Area, Infotech Campus, Ballari, Karnataka 583104', '08392-256789', 'info.bly@sirmv.edu.in', 'Dr. H. M. Manjunath'], 'branches');
+    await upsert(branchSql, ['branch-dvg', 'Demo ERP - Davangere', 'DEMOERP-DVG', 'Davangere', 'MCC B Block, Kuvempu Road, Davangere, Karnataka 577004', '08192-234567', 'info.dvg@demoerp.edu', 'Dr. B. N. Vishwanath'], 'branches');
+    await upsert(branchSql, ['branch-smg', 'Demo ERP - Shivamogga', 'DEMOERP-SMG', 'Shivamogga', 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201', '08182-278901', 'info.smg@demoerp.edu', 'Prof. K. R. Suresh'], 'branches');
+    await upsert(branchSql, ['branch-bly', 'Demo ERP - Ballari', 'DEMOERP-BLY', 'Ballari', 'Cantonment Area, Infotech Campus, Ballari, Karnataka 583104', '08392-256789', 'info.bly@demoerp.edu', 'Dr. H. M. Manjunath'], 'branches');
 
     // 2. Academic Years
     const aySql = `
@@ -150,13 +150,13 @@ export async function seedPostgresDatabase() {
     // Standard Demo Accounts (Password: Demo@12345)
     await upsert(userSql, ['usr-admin', 'branch-dvg', 'admin.demo@college.test', passwordHash, 'ADMIN', 'Aarav Kulkarni (System Admin)', 'admin.demo@college.test', '9880011223', '/avatars/admin.png', 1], 'users');
     await upsert(userSql, ['usr-prin-dvg', 'branch-dvg', 'principal.demo@college.test', passwordHash, 'PRINCIPAL', 'Dr. B. N. Vishwanath (Principal)', 'principal.demo@college.test', '9845011222', '/avatars/principal.png', 1], 'users');
-    await upsert(userSql, ['usr-prin-smg', 'branch-smg', 'principal_smg', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal.smg@sirmv.edu.in', '9845022333', '/avatars/principal.png', 1], 'users');
-    await upsert(userSql, ['usr-prin-bly', 'branch-bly', 'principal_bly', passwordHash, 'PRINCIPAL', 'Dr. H. M. Manjunath (Principal)', 'principal.bly@sirmv.edu.in', '9845033444', '/avatars/principal.png', 1], 'users');
+    await upsert(userSql, ['usr-prin-smg', 'branch-smg', 'principal_smg', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal.smg@demoerp.edu', '9845022333', '/avatars/principal.png', 1], 'users');
+    await upsert(userSql, ['usr-prin-bly', 'branch-bly', 'principal_bly', passwordHash, 'PRINCIPAL', 'Dr. H. M. Manjunath (Principal)', 'principal.bly@demoerp.edu', '9845033444', '/avatars/principal.png', 1], 'users');
 
     // HODs
     await upsert(userSql, ['usr-hod-phy', 'branch-dvg', 'hod.demo@college.test', passwordHash, 'HOD', 'Dr. A. S. Patil (HOD Physics)', 'hod.demo@college.test', '9845044555', '/avatars/hod_phy.png', 1], 'users');
-    await upsert(userSql, ['usr-hod-chem', 'branch-dvg', 'hod_chem', passwordHash, 'HOD', 'Dr. Rekha M', 'rekha.chem@sirmv.edu.in', '9845055666', '/avatars/hod_chem.png', 1], 'users');
-    await upsert(userSql, ['usr-hod-math', 'branch-dvg', 'hod_math', passwordHash, 'HOD', 'Prof. Jagadish K', 'jagadish.math@sirmv.edu.in', '9845066777', '/avatars/hod_math.png', 1], 'users');
+    await upsert(userSql, ['usr-hod-chem', 'branch-dvg', 'hod_chem', passwordHash, 'HOD', 'Dr. Rekha M', 'rekha.chem@demoerp.edu', '9845055666', '/avatars/hod_chem.png', 1], 'users');
+    await upsert(userSql, ['usr-hod-math', 'branch-dvg', 'hod_math', passwordHash, 'HOD', 'Prof. Jagadish K', 'jagadish.math@demoerp.edu', '9845066777', '/avatars/hod_math.png', 1], 'users');
 
     // Link HODs to Departments
     await client.query(`UPDATE departments SET hod_user_id = 'usr-hod-phy' WHERE id = 'dept-phy-branch-dvg'`);
@@ -165,26 +165,26 @@ export async function seedPostgresDatabase() {
 
     // Teachers
     await upsert(userSql, ['usr-teacher-abc', 'branch-dvg', 'teacher.demo@college.test', passwordHash, 'TEACHER', 'Mr. Anand Kumar (Physics Faculty)', 'teacher.demo@college.test', '9845077888', '/avatars/teacher_abc.png', 1], 'users');
-    await upsert(userSql, ['usr-teacher-xyz', 'branch-dvg', 'teacher_xyz', passwordHash, 'TEACHER', 'Mrs. Sneha Hegde (Mrs. XYZ)', 'sneha.xyz@sirmv.edu.in', '9845088999', '/avatars/teacher_xyz.png', 1], 'users');
-    await upsert(userSql, ['usr-teacher-pqr', 'branch-dvg', 'teacher_pqr', passwordHash, 'TEACHER', 'Mr. Prashanth Rao (Mr. PQR)', 'prashanth.pqr@sirmv.edu.in', '9845099000', '/avatars/teacher_pqr.png', 1], 'users');
-    await upsert(userSql, ['usr-teacher-chem1', 'branch-dvg', 'teacher_chem1', passwordHash, 'TEACHER', 'Dr. Ramesh B', 'ramesh.chem@sirmv.edu.in', '9845100111', '/avatars/teacher_chem.png', 1], 'users');
-    await upsert(userSql, ['usr-teacher-bio1', 'branch-dvg', 'teacher_bio1', passwordHash, 'TEACHER', 'Mrs. Shwetha N', 'shwetha.bio@sirmv.edu.in', '9845111222', '/avatars/teacher_bio.png', 1], 'users');
+    await upsert(userSql, ['usr-teacher-xyz', 'branch-dvg', 'teacher_xyz', passwordHash, 'TEACHER', 'Mrs. Sneha Hegde (Mrs. XYZ)', 'sneha.xyz@demoerp.edu', '9845088999', '/avatars/teacher_xyz.png', 1], 'users');
+    await upsert(userSql, ['usr-teacher-pqr', 'branch-dvg', 'teacher_pqr', passwordHash, 'TEACHER', 'Mr. Prashanth Rao (Mr. PQR)', 'prashanth.pqr@demoerp.edu', '9845099000', '/avatars/teacher_pqr.png', 1], 'users');
+    await upsert(userSql, ['usr-teacher-chem1', 'branch-dvg', 'teacher_chem1', passwordHash, 'TEACHER', 'Dr. Ramesh B', 'ramesh.chem@demoerp.edu', '9845100111', '/avatars/teacher_chem.png', 1], 'users');
+    await upsert(userSql, ['usr-teacher-bio1', 'branch-dvg', 'teacher_bio1', passwordHash, 'TEACHER', 'Mrs. Shwetha N', 'shwetha.bio@demoerp.edu', '9845111222', '/avatars/teacher_bio.png', 1], 'users');
 
     // Demo faculty (rounds out the branch to 10 teaching staff, for the
     // Live Substitution & Proxy Hub demo — 5 of these are marked absent on
     // 2026-09-26 below).
-    await upsert(userSql, ['usr-demo-cs', 'branch-dvg', 'demo_cs', passwordHash, 'TEACHER', 'Mr. Vinay Gowda (CS Faculty)', 'vinay.cs@sirmv.edu.in', '9845122001', '/avatars/teacher_abc.png', 1], 'users');
-    await upsert(userSql, ['usr-demo-kan', 'branch-dvg', 'demo_kan', passwordHash, 'TEACHER', 'Mrs. Lakshmi Devi (Kannada Faculty)', 'lakshmi.kan@sirmv.edu.in', '9845122002', '/avatars/teacher_xyz.png', 1], 'users');
-    await upsert(userSql, ['usr-demo-elec', 'branch-dvg', 'demo_elec', passwordHash, 'TEACHER', 'Mr. Naveen Kumar (Electronics Faculty)', 'naveen.elec@sirmv.edu.in', '9845122003', '/avatars/teacher_pqr.png', 1], 'users');
-    await upsert(userSql, ['usr-demo-eng', 'branch-dvg', 'demo_eng', passwordHash, 'TEACHER', 'Mrs. Ananya Rao (English Faculty)', 'ananya.eng@sirmv.edu.in', '9845122004', '/avatars/teacher_bio.png', 1], 'users');
+    await upsert(userSql, ['usr-demo-cs', 'branch-dvg', 'demo_cs', passwordHash, 'TEACHER', 'Mr. Vinay Gowda (CS Faculty)', 'vinay.cs@demoerp.edu', '9845122001', '/avatars/teacher_abc.png', 1], 'users');
+    await upsert(userSql, ['usr-demo-kan', 'branch-dvg', 'demo_kan', passwordHash, 'TEACHER', 'Mrs. Lakshmi Devi (Kannada Faculty)', 'lakshmi.kan@demoerp.edu', '9845122002', '/avatars/teacher_xyz.png', 1], 'users');
+    await upsert(userSql, ['usr-demo-elec', 'branch-dvg', 'demo_elec', passwordHash, 'TEACHER', 'Mr. Naveen Kumar (Electronics Faculty)', 'naveen.elec@demoerp.edu', '9845122003', '/avatars/teacher_pqr.png', 1], 'users');
+    await upsert(userSql, ['usr-demo-eng', 'branch-dvg', 'demo_eng', passwordHash, 'TEACHER', 'Mrs. Ananya Rao (English Faculty)', 'ananya.eng@demoerp.edu', '9845122004', '/avatars/teacher_bio.png', 1], 'users');
 
     // Floor Attenders
     await upsert(userSql, ['usr-attender-fl2', 'branch-dvg', 'floor.demo@college.test', passwordHash, 'FLOOR_ATTENDER', 'Ramesh Kumar (Floor Attender)', 'floor.demo@college.test', '9740011223', '/avatars/attender.png', 1], 'users');
-    await upsert(userSql, ['usr-attender-fl3', 'branch-dvg', 'attender_floor3', passwordHash, 'FLOOR_ATTENDER', 'Manjunath S (Floor 3 Attender)', 'manjunath.attender@sirmv.edu.in', '9740022334', '/avatars/attender.png', 1], 'users');
+    await upsert(userSql, ['usr-attender-fl3', 'branch-dvg', 'attender_floor3', passwordHash, 'FLOOR_ATTENDER', 'Manjunath S (Floor 3 Attender)', 'manjunath.attender@demoerp.edu', '9740022334', '/avatars/attender.png', 1], 'users');
 
     // Non-Teaching Staff & Gate Staff
     await upsert(userSql, ['usr-staff-1', 'branch-dvg', 'staff.demo@college.test', passwordHash, 'NON_TEACHING_STAFF', 'Basavarajappa K (Office Staff)', 'staff.demo@college.test', '9740033445', '/avatars/security.png', 1], 'users');
-    await upsert(userSql, ['usr-gate-1', 'branch-dvg', 'gate_staff', passwordHash, 'GATE_STAFF', 'Mallikarjun G (Gate Security)', 'security.gate@sirmv.edu.in', '9740033446', '/avatars/security.png', 1], 'users');
+    await upsert(userSql, ['usr-gate-1', 'branch-dvg', 'gate_staff', passwordHash, 'GATE_STAFF', 'Mallikarjun G (Gate Security)', 'security.gate@demoerp.edu', '9740033446', '/avatars/security.png', 1], 'users');
 
     // Wardens & Head Warden
     await upsert(userSql, ['usr-warden-1', 'branch-dvg', 'warden.demo@college.test', passwordHash, 'WARDEN', 'Chandrashekhar M (Boys Hostel Warden)', 'warden.demo@college.test', '9740044556', '/avatars/warden.png', 1], 'users');
@@ -206,16 +206,16 @@ export async function seedPostgresDatabase() {
         is_hod = EXCLUDED.is_hod;
     `;
 
-    await upsert(tpSql, ['tp-hod-phy', 'usr-hod-phy', 'EMP-PHY-001', '/avatars/hod_phy.png', '1978-05-14', '9845044555', 'patil.phy@sirmv.edu.in', '#42, Sir MV Layout, Davangere', 'dept-phy-branch-dvg', 'Professor & HOD', '2015-06-01', 'M.Sc., Ph.D. in Physics', 1], 'teacher_profiles');
-    await upsert(tpSql, ['tp-teacher-abc', 'usr-teacher-abc', 'EMP-PHY-002', '/avatars/teacher_abc.png', '1985-08-20', '9845077888', 'anand.abc@sirmv.edu.in', '#120, Vidyanagar, Davangere', 'dept-phy-branch-dvg', 'Senior Physics Lecturer', '2018-07-15', 'M.Sc. Physics, B.Ed', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-teacher-xyz', 'usr-teacher-xyz', 'EMP-PHY-003', '/avatars/teacher_xyz.png', '1989-11-10', '9845088999', 'sneha.xyz@sirmv.edu.in', '#88, Anjaneya Extension, Davangere', 'dept-phy-branch-dvg', 'Physics Lecturer', '2020-08-01', 'M.Sc. Physics (Gold Medalist)', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-teacher-pqr', 'usr-teacher-pqr', 'EMP-MAT-001', '/avatars/teacher_pqr.png', '1984-03-25', '9845099000', 'prashanth.pqr@sirmv.edu.in', '#15, PJ Extension, Davangere', 'dept-math-branch-dvg', 'Senior Mathematics Lecturer', '2017-06-10', 'M.Sc. Mathematics', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-teacher-chem1', 'usr-teacher-chem1', 'EMP-CHE-001', '/avatars/teacher_chem.png', '1982-12-05', '9845100111', 'ramesh.chem@sirmv.edu.in', '#54, SS Layout, Davangere', 'dept-chem-branch-dvg', 'Senior Chemistry Lecturer', '2016-05-20', 'M.Sc., Ph.D. Chemistry', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-teacher-bio1', 'usr-teacher-bio1', 'EMP-BIO-001', '/avatars/teacher_bio.png', '1990-04-18', '9845111222', 'shwetha.bio@sirmv.edu.in', '#31, KB Extension, Davangere', 'dept-bio-branch-dvg', 'Biology Lecturer', '2021-06-15', 'M.Sc. Biotechnology, B.Ed', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-demo-cs', 'usr-demo-cs', 'EMP-CS-001', '/avatars/teacher_abc.png', '1991-02-11', '9845122001', 'vinay.cs@sirmv.edu.in', '#7, Nehru Road, Davangere', 'dept-cs-branch-dvg', 'Faculty', '2022-06-01', 'M.Tech Computer Science', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-demo-kan', 'usr-demo-kan', 'EMP-KAN-001', '/avatars/teacher_xyz.png', '1987-07-19', '9845122002', 'lakshmi.kan@sirmv.edu.in', '#22, Shamanur Road, Davangere', 'dept-kan-branch-dvg', 'Senior Faculty', '2019-06-01', 'M.A. Kannada, B.Ed', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-demo-elec', 'usr-demo-elec', 'EMP-ELEC-001', '/avatars/teacher_pqr.png', '1993-01-30', '9845122003', 'naveen.elec@sirmv.edu.in', '#9, MCC B Block, Davangere', 'dept-elec-branch-dvg', 'Faculty', '2023-06-01', 'M.Tech Electronics', 0], 'teacher_profiles');
-    await upsert(tpSql, ['tp-demo-eng', 'usr-demo-eng', 'EMP-ENG-001', '/avatars/teacher_bio.png', '1986-10-08', '9845122004', 'ananya.eng@sirmv.edu.in', '#3, Shivaji Nagar, Davangere', 'dept-eng-branch-dvg', 'Lab Faculty', '2020-06-01', 'M.A. English', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-hod-phy', 'usr-hod-phy', 'EMP-PHY-001', '/avatars/hod_phy.png', '1978-05-14', '9845044555', 'patil.phy@demoerp.edu', '#42, Sir MV Layout, Davangere', 'dept-phy-branch-dvg', 'Professor & HOD', '2015-06-01', 'M.Sc., Ph.D. in Physics', 1], 'teacher_profiles');
+    await upsert(tpSql, ['tp-teacher-abc', 'usr-teacher-abc', 'EMP-PHY-002', '/avatars/teacher_abc.png', '1985-08-20', '9845077888', 'anand.abc@demoerp.edu', '#120, Vidyanagar, Davangere', 'dept-phy-branch-dvg', 'Senior Physics Lecturer', '2018-07-15', 'M.Sc. Physics, B.Ed', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-teacher-xyz', 'usr-teacher-xyz', 'EMP-PHY-003', '/avatars/teacher_xyz.png', '1989-11-10', '9845088999', 'sneha.xyz@demoerp.edu', '#88, Anjaneya Extension, Davangere', 'dept-phy-branch-dvg', 'Physics Lecturer', '2020-08-01', 'M.Sc. Physics (Gold Medalist)', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-teacher-pqr', 'usr-teacher-pqr', 'EMP-MAT-001', '/avatars/teacher_pqr.png', '1984-03-25', '9845099000', 'prashanth.pqr@demoerp.edu', '#15, PJ Extension, Davangere', 'dept-math-branch-dvg', 'Senior Mathematics Lecturer', '2017-06-10', 'M.Sc. Mathematics', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-teacher-chem1', 'usr-teacher-chem1', 'EMP-CHE-001', '/avatars/teacher_chem.png', '1982-12-05', '9845100111', 'ramesh.chem@demoerp.edu', '#54, SS Layout, Davangere', 'dept-chem-branch-dvg', 'Senior Chemistry Lecturer', '2016-05-20', 'M.Sc., Ph.D. Chemistry', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-teacher-bio1', 'usr-teacher-bio1', 'EMP-BIO-001', '/avatars/teacher_bio.png', '1990-04-18', '9845111222', 'shwetha.bio@demoerp.edu', '#31, KB Extension, Davangere', 'dept-bio-branch-dvg', 'Biology Lecturer', '2021-06-15', 'M.Sc. Biotechnology, B.Ed', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-demo-cs', 'usr-demo-cs', 'EMP-CS-001', '/avatars/teacher_abc.png', '1991-02-11', '9845122001', 'vinay.cs@demoerp.edu', '#7, Nehru Road, Davangere', 'dept-cs-branch-dvg', 'Faculty', '2022-06-01', 'M.Tech Computer Science', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-demo-kan', 'usr-demo-kan', 'EMP-KAN-001', '/avatars/teacher_xyz.png', '1987-07-19', '9845122002', 'lakshmi.kan@demoerp.edu', '#22, Shamanur Road, Davangere', 'dept-kan-branch-dvg', 'Senior Faculty', '2019-06-01', 'M.A. Kannada, B.Ed', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-demo-elec', 'usr-demo-elec', 'EMP-ELEC-001', '/avatars/teacher_pqr.png', '1993-01-30', '9845122003', 'naveen.elec@demoerp.edu', '#9, MCC B Block, Davangere', 'dept-elec-branch-dvg', 'Faculty', '2023-06-01', 'M.Tech Electronics', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-demo-eng', 'usr-demo-eng', 'EMP-ENG-001', '/avatars/teacher_bio.png', '1986-10-08', '9845122004', 'ananya.eng@demoerp.edu', '#3, Shivaji Nagar, Davangere', 'dept-eng-branch-dvg', 'Lab Faculty', '2020-06-01', 'M.A. English', 0], 'teacher_profiles');
 
     // 6. Teacher Assignments
     const taSql = `
@@ -248,7 +248,7 @@ export async function seedPostgresDatabase() {
       ON CONFLICT (id) DO UPDATE SET room_number = EXCLUDED.room_number, capacity = EXCLUDED.capacity;
     `;
 
-    await upsert(hostelSql, ['hostel-boys-dvg', 'branch-dvg', 'Sir MV Boys Hostel (Kuvempu Block)', 'BOYS'], 'hostels');
+    await upsert(hostelSql, ['hostel-boys-dvg', 'branch-dvg', 'Demo ERP Boys Hostel (Kuvempu Block)', 'BOYS'], 'hostels');
     await upsert(hBlockSql, ['block-a-boys', 'hostel-boys-dvg', 'Block A'], 'hostel_blocks');
     await upsert(hRoomSql, ['hroom-201', 'block-a-boys', '201', 2, 4], 'hostel_rooms');
     await upsert(hRoomSql, ['hroom-202', 'block-a-boys', '202', 2, 4], 'hostel_rooms');
@@ -277,10 +277,10 @@ export async function seedPostgresDatabase() {
     `;
 
     for (const s of students) {
-      await upsert(userSql, [s.uId, 'branch-dvg', s.uname, passwordHash, 'STUDENT', s.name, `${s.uname}@student.sirmv.edu.in`, '98860' + s.reg.slice(-5), `/avatars/${s.uname}.png`, 1], 'users');
+      await upsert(userSql, [s.uId, 'branch-dvg', s.uname, passwordHash, 'STUDENT', s.name, `${s.uname}@student.demoerp.edu`, '98860' + s.reg.slice(-5), `/avatars/${s.uname}.png`, 1], 'users');
       await upsert(studentSql, [
         s.id, s.uId, 'branch-dvg', s.reg, s.name, `/avatars/${s.uname}.png`, '2008-06-15', s.gender, '98860' + s.reg.slice(-5),
-        `${s.uname}@student.sirmv.edu.in`, 'Davangere, Karnataka', s.pUser, s.pName, s.pPhone, `${s.pPhone}@parent.com`,
+        `${s.uname}@student.demoerp.edu`, 'Davangere, Karnataka', s.pUser, s.pName, s.pPhone, `${s.pPhone}@parent.com`,
         'cls-2puc-branch-dvg', 'sec-2PUC-A-branch-dvg', 'batch-neet-branch-dvg', s.hostelite
       ], 'student_profiles');
     }
@@ -401,7 +401,7 @@ export async function seedPostgresDatabase() {
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
       ON CONFLICT (id) DO UPDATE SET study_hall = EXCLUDED.study_hall, remarks = EXCLUDED.remarks;
     `;
-    await upsert(esSql, ['ess-20260920', 'branch-dvg', today, 'Study Hall 1 (Dr. Sir MV Block)', 2, '18:30', '21:00', 'usr-warden-1', 'Evening self-study and problem solving session for NEET batch'], 'evening_study_sessions');
+    await upsert(esSql, ['ess-20260920', 'branch-dvg', today, 'Study Hall 1 (Main Block)', 2, '18:30', '21:00', 'usr-warden-1', 'Evening self-study and problem solving session for NEET batch'], 'evening_study_sessions');
 
     const esaSql = `
       INSERT INTO evening_study_attendance (id, session_id, student_id, entry_time, exit_time, duration_minutes, status, remarks)
@@ -563,22 +563,22 @@ export async function seedPostgresDatabase() {
     // all on branch-smg (Shivamogga), all logging in with password 123456.
     // usr-prin-smg already existed (created above) with different credentials;
     // it's re-upserted here so its username/email now match the dropdown too.
-    await upsert(userSql, ['usr-admin-smg', 'branch-smg', 'admin', passwordHash, 'ADMIN', 'Campus Administrator', 'admin@sirmv.edu.in', '9900011111', '/avatars/admin.png', 1], 'users');
-    await upsert(userSql, ['usr-prin-smg', 'branch-smg', 'principal', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal@sirmv.edu.in', '9845022333', '/avatars/principal.png', 1], 'users');
-    await upsert(userSql, ['usr-hodphysics-smg', 'branch-smg', 'hod.physics', passwordHash, 'HOD', 'Dr. Nagesh Rao (HOD Physics)', 'hod.physics@sirmv.edu.in', '9900022222', '/avatars/hod_phy.png', 1], 'users');
-    await upsert(userSql, ['usr-lecturer-smg', 'branch-smg', 'lecturer', passwordHash, 'TEACHER', 'Mrs. Deepa Shetty (Senior Faculty)', 'lecturer@sirmv.edu.in', '9900033333', '/avatars/teacher_abc.png', 1], 'users');
-    await upsert(userSql, ['usr-attender-smg', 'branch-smg', 'attender', passwordHash, 'FLOOR_ATTENDER', 'Ravindra Naik (Floor Operations)', 'attender@sirmv.edu.in', '9900044444', '/avatars/attender.png', 1], 'users');
-    await upsert(userSql, ['usr-staff-smg', 'branch-smg', 'staff', passwordHash, 'NON_TEACHING_STAFF', 'Ganesh Bhat (Administrative Staff)', 'staff@sirmv.edu.in', '9900055555', '/avatars/security.png', 1], 'users');
-    await upsert(userSql, ['usr-warden-smg', 'branch-smg', 'warden', passwordHash, 'WARDEN', 'Suresh Poojary (Hostel Warden)', 'warden@sirmv.edu.in', '9900066666', '/avatars/warden.png', 1], 'users');
-    await upsert(userSql, ['usr-headwarden-smg', 'branch-smg', 'headwarden', passwordHash, 'HEAD_WARDEN', 'Dr. Chandrakala H (Chief Warden)', 'headwarden@sirmv.edu.in', '9900077777', '/avatars/warden.png', 1], 'users');
-    await upsert(userSql, ['usr-student-smg', 'branch-smg', 'student', passwordHash, 'STUDENT', 'Bhoomika Naik (Student)', 'student@sirmv.edu.in', '9900088888', '/avatars/student_rahul.png', 1], 'users');
-    await upsert(userSql, ['usr-parent-smg', 'branch-smg', 'parent', passwordHash, 'PARENT', 'Mr. Naveen Naik (Parent)', 'parent@sirmv.edu.in', '9900099999', '/avatars/parent.png', 1], 'users');
-    await upsert(userSql, ['usr-examdept-smg', 'branch-smg', 'examdept', passwordHash, 'EXAM_DEPARTMENT', 'Mrs. Anitha Rao (Exam Department)', 'examdept@sirmv.edu.in', '9900010101', '/avatars/admin.png', 1], 'users');
+    await upsert(userSql, ['usr-admin-smg', 'branch-smg', 'admin', passwordHash, 'ADMIN', 'Campus Administrator', 'admin@demoerp.edu', '9900011111', '/avatars/admin.png', 1], 'users');
+    await upsert(userSql, ['usr-prin-smg', 'branch-smg', 'principal', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal@demoerp.edu', '9845022333', '/avatars/principal.png', 1], 'users');
+    await upsert(userSql, ['usr-hodphysics-smg', 'branch-smg', 'hod.physics', passwordHash, 'HOD', 'Dr. Nagesh Rao (HOD Physics)', 'hod.physics@demoerp.edu', '9900022222', '/avatars/hod_phy.png', 1], 'users');
+    await upsert(userSql, ['usr-lecturer-smg', 'branch-smg', 'lecturer', passwordHash, 'TEACHER', 'Mrs. Deepa Shetty (Senior Faculty)', 'lecturer@demoerp.edu', '9900033333', '/avatars/teacher_abc.png', 1], 'users');
+    await upsert(userSql, ['usr-attender-smg', 'branch-smg', 'attender', passwordHash, 'FLOOR_ATTENDER', 'Ravindra Naik (Floor Operations)', 'attender@demoerp.edu', '9900044444', '/avatars/attender.png', 1], 'users');
+    await upsert(userSql, ['usr-staff-smg', 'branch-smg', 'staff', passwordHash, 'NON_TEACHING_STAFF', 'Ganesh Bhat (Administrative Staff)', 'staff@demoerp.edu', '9900055555', '/avatars/security.png', 1], 'users');
+    await upsert(userSql, ['usr-warden-smg', 'branch-smg', 'warden', passwordHash, 'WARDEN', 'Suresh Poojary (Hostel Warden)', 'warden@demoerp.edu', '9900066666', '/avatars/warden.png', 1], 'users');
+    await upsert(userSql, ['usr-headwarden-smg', 'branch-smg', 'headwarden', passwordHash, 'HEAD_WARDEN', 'Dr. Chandrakala H (Chief Warden)', 'headwarden@demoerp.edu', '9900077777', '/avatars/warden.png', 1], 'users');
+    await upsert(userSql, ['usr-student-smg', 'branch-smg', 'student', passwordHash, 'STUDENT', 'Bhoomika Naik (Student)', 'student@demoerp.edu', '9900088888', '/avatars/student_rahul.png', 1], 'users');
+    await upsert(userSql, ['usr-parent-smg', 'branch-smg', 'parent', passwordHash, 'PARENT', 'Mr. Naveen Naik (Parent)', 'parent@demoerp.edu', '9900099999', '/avatars/parent.png', 1], 'users');
+    await upsert(userSql, ['usr-examdept-smg', 'branch-smg', 'examdept', passwordHash, 'EXAM_DEPARTMENT', 'Mrs. Anitha Rao (Exam Department)', 'examdept@demoerp.edu', '9900010101', '/avatars/admin.png', 1], 'users');
 
     // Teacher profiles for the two teaching-role accounts above, so they can be
     // used in teacher_assignments and appear in the Timetable Generator.
-    await upsert(tpSql, ['tp-hodphysics-smg', 'usr-hodphysics-smg', 'EMP-SMG-PHY-001', '/avatars/hod_phy.png', '1975-02-10', '9900022222', 'hod.physics@sirmv.edu.in', 'Tilak Nagar, Shivamogga', 'dept-phy-branch-smg', 'Professor & HOD', '2012-06-01', 'M.Sc., Ph.D. in Physics', 1], 'teacher_profiles');
-    await upsert(tpSql, ['tp-lecturer-smg', 'usr-lecturer-smg', 'EMP-SMG-PHY-002', '/avatars/teacher_abc.png', '1988-09-22', '9900033333', 'lecturer@sirmv.edu.in', 'Jail Road, Shivamogga', 'dept-phy-branch-smg', 'Senior Physics Lecturer', '2019-06-15', 'M.Sc. Physics, B.Ed', 0], 'teacher_profiles');
+    await upsert(tpSql, ['tp-hodphysics-smg', 'usr-hodphysics-smg', 'EMP-SMG-PHY-001', '/avatars/hod_phy.png', '1975-02-10', '9900022222', 'hod.physics@demoerp.edu', 'Tilak Nagar, Shivamogga', 'dept-phy-branch-smg', 'Professor & HOD', '2012-06-01', 'M.Sc., Ph.D. in Physics', 1], 'teacher_profiles');
+    await upsert(tpSql, ['tp-lecturer-smg', 'usr-lecturer-smg', 'EMP-SMG-PHY-002', '/avatars/teacher_abc.png', '1988-09-22', '9900033333', 'lecturer@demoerp.edu', 'Jail Road, Shivamogga', 'dept-phy-branch-smg', 'Senior Physics Lecturer', '2019-06-15', 'M.Sc. Physics, B.Ed', 0], 'teacher_profiles');
     await client.query(`UPDATE departments SET hod_user_id = 'usr-hodphysics-smg' WHERE id = 'dept-phy-branch-smg'`);
 
     // Real teacher_assignments for branch-smg so "Suggest From Assignments" /
@@ -590,8 +590,8 @@ export async function seedPostgresDatabase() {
     // Minimal student_profile for the Shivamogga student/parent demo accounts.
     await upsert(studentSql, [
       'sp-bhoomika-smg', 'usr-student-smg', 'branch-smg', '2026PUCSMG001', 'Bhoomika Naik', '/avatars/student_rahul.png',
-      '2008-11-02', 'FEMALE', '9900088888', 'student@sirmv.edu.in', 'Tilak Nagar, Shivamogga',
-      'usr-parent-smg', 'Mr. Naveen Naik', '9900099999', 'parent@sirmv.edu.in',
+      '2008-11-02', 'FEMALE', '9900088888', 'student@demoerp.edu', 'Tilak Nagar, Shivamogga',
+      'usr-parent-smg', 'Mr. Naveen Naik', '9900099999', 'parent@demoerp.edu',
       'cls-2puc-branch-smg', 'sec-2PUC-A-branch-smg', 'batch-neet-branch-smg', 0
     ], 'student_profiles');
 

@@ -10,7 +10,7 @@ export const eveningStudyRouter = Router();
 eveningStudyRouter.get('/session', authenticate, async (req: AuthRequest, res: Response) => {
   const branchId = (req.query.branch_id as string) || req.user!.branch_id;
   const date = (req.query.date as string) || new Date().toISOString().split('T')[0];
-  const studyHall = (req.query.study_hall as string) || 'Study Hall 1 (Dr. Sir MV Block)';
+  const studyHall = (req.query.study_hall as string) || 'Study Hall 1 (Main Block)';
 
   let session = await queryOne(`
     SELECT ess.*, u.name as supervisor_name

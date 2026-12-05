@@ -20,7 +20,7 @@ export const EveningStudyDashboard: React.FC = () => {
   const { user, currentBranch } = useAuth();
   const [activeTab, setActiveTab] = useState<'attendance' | 'reports'>('attendance');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
-  const [studyHall, setStudyHall] = useState('Study Hall 1 (Dr. Sir MV Block)');
+  const [studyHall, setStudyHall] = useState('Study Hall 1 (Main Block)');
   const [sessionData, setSessionData] = useState<any>(null);
   const [students, setStudents] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -164,7 +164,7 @@ export const EveningStudyDashboard: React.FC = () => {
                 onChange={(e) => setStudyHall(e.target.value)}
                 className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-800 outline-none"
               >
-                <option value="Study Hall 1 (Dr. Sir MV Block)">Study Hall 1 (Dr. Sir MV Block)</option>
+                <option value="Study Hall 1 (Main Block)">Study Hall 1 (Main Block)</option>
                 <option value="Study Hall 2 (Kuvempu Block)">Study Hall 2 (Kuvempu Block)</option>
                 <option value="Library Reading Hall">Library Reading Hall</option>
               </select>

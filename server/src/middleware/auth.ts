@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { queryOne } from '../database/pgDb';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'sirmv_super_secret_jwt_key_2026';
+const JWT_SECRET = process.env.JWT_SECRET || 'demo_erp_jwt_secret_2026';
 
 export type UserRole =
   | 'ADMIN'

@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// same API address the rest of SIRMV uses (a separate backend in production, /api in development)
+// same API address the rest of Demo ERP uses (a separate backend in production, /api in development)
 const API = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL.endsWith('/api') ? import.meta.env.VITE_API_URL : `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`)
   : '/api';
 
-/** Paper Studio (questions, tests, 8-set papers) running inside SIRMV. Same origin, so it uses the SIRMV login. */
+/** Paper Studio (questions, tests, 8-set papers) running inside Demo ERP. Same origin, so it uses the Demo ERP login. */
 export function PaperStudioFrame({ onBack, mode = 'questions', offset = 96 }: { onBack?: () => void; mode?: 'questions' | 'tests'; offset?: number }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [h, setH] = useState(0);

@@ -1,4 +1,4 @@
--- SIR MV PU College Database Schema
+-- Demo ERP Database Schema
 -- Multi-branch support: Davangere, Shivamogga, Ballari
 
 PRAGMA foreign_keys = ON;

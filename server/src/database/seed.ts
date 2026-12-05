@@ -2,7 +2,7 @@ import { db, initDatabase } from './db';
 import bcrypt from 'bcryptjs';
 
 export function seedDatabase() {
-  console.log('Seeding SIR MV PU College database...');
+  console.log('Seeding Demo ERP database...');
   initDatabase();
 
   const passwordHash = bcrypt.hashSync('password123', 10);
@@ -13,9 +13,9 @@ export function seedDatabase() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  insertBranch.run('branch-dvg', 'SIR MV PU College - Davangere', 'SIRMV-DVG', 'Davangere', 'MCC ' + 'B Block, Kuvempu Road, Davangere, Karnataka 577004', '08192-234567', 'info.dvg@sirmv.edu.in', 'Dr. B. N. Vishwanath');
-  insertBranch.run('branch-smg', 'SIR MV PU College - Shivamogga', 'SIRMV-SMG', 'Shivamogga', 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201', '08182-278901', 'info.smg@sirmv.edu.in', 'Prof. K. R. Suresh');
-  insertBranch.run('branch-bly', 'SIR MV PU College - Ballari', 'SIRMV-BLY', 'Ballari', 'Cantonment Area, Infotech Campus, Ballari, Karnataka 583104', '08392-256789', 'info.bly@sirmv.edu.in', 'Dr. H. M. Manjunath');
+  insertBranch.run('branch-dvg', 'Demo ERP - Davangere', 'DEMOERP-DVG', 'Davangere', 'MCC ' + 'B Block, Kuvempu Road, Davangere, Karnataka 577004', '08192-234567', 'info.dvg@demoerp.edu', 'Dr. B. N. Vishwanath');
+  insertBranch.run('branch-smg', 'Demo ERP - Shivamogga', 'DEMOERP-SMG', 'Shivamogga', 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201', '08182-278901', 'info.smg@demoerp.edu', 'Prof. K. R. Suresh');
+  insertBranch.run('branch-bly', 'Demo ERP - Ballari', 'DEMOERP-BLY', 'Ballari', 'Cantonment Area, Infotech Campus, Ballari, Karnataka 583104', '08392-256789', 'info.bly@demoerp.edu', 'Dr. H. M. Manjunath');
 
   // 2. Academic Years
   db.prepare(`INSERT OR REPLACE INTO academic_years (id, name, is_current) VALUES (?, ?, ?)`).run('ay-2026-27', '2026-27', 1);
@@ -79,15 +79,15 @@ export function seedDatabase() {
   `);
 
   // Admin & Principals
-  insertUser.run('usr-admin', 'branch-dvg', 'admin', passwordHash, 'ADMIN', 'System Administrator', 'admin@sirmv.edu.in', '9880011223', '/avatars/admin.png');
-  insertUser.run('usr-prin-dvg', 'branch-dvg', 'principal_dvg', passwordHash, 'PRINCIPAL', 'Dr. B. N. Vishwanath (Principal)', 'principal.dvg@sirmv.edu.in', '9845011222', '/avatars/principal.png');
-  insertUser.run('usr-prin-smg', 'branch-smg', 'principal_smg', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal.smg@sirmv.edu.in', '9845022333', '/avatars/principal.png');
-  insertUser.run('usr-prin-bly', 'branch-bly', 'principal_bly', passwordHash, 'PRINCIPAL', 'Dr. H. M. Manjunath (Principal)', 'principal.bly@sirmv.edu.in', '9845033444', '/avatars/principal.png');
+  insertUser.run('usr-admin', 'branch-dvg', 'admin', passwordHash, 'ADMIN', 'System Administrator', 'admin@demoerp.edu', '9880011223', '/avatars/admin.png');
+  insertUser.run('usr-prin-dvg', 'branch-dvg', 'principal_dvg', passwordHash, 'PRINCIPAL', 'Dr. B. N. Vishwanath (Principal)', 'principal.dvg@demoerp.edu', '9845011222', '/avatars/principal.png');
+  insertUser.run('usr-prin-smg', 'branch-smg', 'principal_smg', passwordHash, 'PRINCIPAL', 'Prof. K. R. Suresh (Principal)', 'principal.smg@demoerp.edu', '9845022333', '/avatars/principal.png');
+  insertUser.run('usr-prin-bly', 'branch-bly', 'principal_bly', passwordHash, 'PRINCIPAL', 'Dr. H. M. Manjunath (Principal)', 'principal.bly@demoerp.edu', '9845033444', '/avatars/principal.png');
 
   // HODs
-  insertUser.run('usr-hod-phy', 'branch-dvg', 'hod_physics', passwordHash, 'HOD', 'Dr. A. S. Patil', 'patil.phy@sirmv.edu.in', '9845044555', '/avatars/hod_phy.png');
-  insertUser.run('usr-hod-chem', 'branch-dvg', 'hod_chem', passwordHash, 'HOD', 'Dr. Rekha M', 'rekha.chem@sirmv.edu.in', '9845055666', '/avatars/hod_chem.png');
-  insertUser.run('usr-hod-math', 'branch-dvg', 'hod_math', passwordHash, 'HOD', 'Prof. Jagadish K', 'jagadish.math@sirmv.edu.in', '9845066777', '/avatars/hod_math.png');
+  insertUser.run('usr-hod-phy', 'branch-dvg', 'hod_physics', passwordHash, 'HOD', 'Dr. A. S. Patil', 'patil.phy@demoerp.edu', '9845044555', '/avatars/hod_phy.png');
+  insertUser.run('usr-hod-chem', 'branch-dvg', 'hod_chem', passwordHash, 'HOD', 'Dr. Rekha M', 'rekha.chem@demoerp.edu', '9845055666', '/avatars/hod_chem.png');
+  insertUser.run('usr-hod-math', 'branch-dvg', 'hod_math', passwordHash, 'HOD', 'Prof. Jagadish K', 'jagadish.math@demoerp.edu', '9845066777', '/avatars/hod_math.png');
 
   // Link HODs to Departments
   db.prepare(`UPDATE departments SET hod_user_id = 'usr-hod-phy' WHERE id = 'dept-phy-branch-dvg'`).run();
@@ -95,21 +95,21 @@ export function seedDatabase() {
   db.prepare(`UPDATE departments SET hod_user_id = 'usr-hod-math' WHERE id = 'dept-math-branch-dvg'`).run();
 
   // Teachers
-  insertUser.run('usr-teacher-abc', 'branch-dvg', 'teacher_abc', passwordHash, 'TEACHER', 'Mr. Anand Kumar (Mr. ABC)', 'anand.abc@sirmv.edu.in', '9845077888', '/avatars/teacher_abc.png');
-  insertUser.run('usr-teacher-xyz', 'branch-dvg', 'teacher_xyz', passwordHash, 'TEACHER', 'Mrs. Sneha Hegde (Mrs. XYZ)', 'sneha.xyz@sirmv.edu.in', '9845088999', '/avatars/teacher_xyz.png');
-  insertUser.run('usr-teacher-pqr', 'branch-dvg', 'teacher_pqr', passwordHash, 'TEACHER', 'Mr. Prashanth Rao (Mr. PQR)', 'prashanth.pqr@sirmv.edu.in', '9845099000', '/avatars/teacher_pqr.png');
-  insertUser.run('usr-teacher-chem1', 'branch-dvg', 'teacher_chem1', passwordHash, 'TEACHER', 'Dr. Ramesh B', 'ramesh.chem@sirmv.edu.in', '9845100111', '/avatars/teacher_chem.png');
-  insertUser.run('usr-teacher-bio1', 'branch-dvg', 'teacher_bio1', passwordHash, 'TEACHER', 'Mrs. Shwetha N', 'shwetha.bio@sirmv.edu.in', '9845111222', '/avatars/teacher_bio.png');
+  insertUser.run('usr-teacher-abc', 'branch-dvg', 'teacher_abc', passwordHash, 'TEACHER', 'Mr. Anand Kumar (Mr. ABC)', 'anand.abc@demoerp.edu', '9845077888', '/avatars/teacher_abc.png');
+  insertUser.run('usr-teacher-xyz', 'branch-dvg', 'teacher_xyz', passwordHash, 'TEACHER', 'Mrs. Sneha Hegde (Mrs. XYZ)', 'sneha.xyz@demoerp.edu', '9845088999', '/avatars/teacher_xyz.png');
+  insertUser.run('usr-teacher-pqr', 'branch-dvg', 'teacher_pqr', passwordHash, 'TEACHER', 'Mr. Prashanth Rao (Mr. PQR)', 'prashanth.pqr@demoerp.edu', '9845099000', '/avatars/teacher_pqr.png');
+  insertUser.run('usr-teacher-chem1', 'branch-dvg', 'teacher_chem1', passwordHash, 'TEACHER', 'Dr. Ramesh B', 'ramesh.chem@demoerp.edu', '9845100111', '/avatars/teacher_chem.png');
+  insertUser.run('usr-teacher-bio1', 'branch-dvg', 'teacher_bio1', passwordHash, 'TEACHER', 'Mrs. Shwetha N', 'shwetha.bio@demoerp.edu', '9845111222', '/avatars/teacher_bio.png');
 
   // Floor Attenders
-  insertUser.run('usr-attender-fl2', 'branch-dvg', 'attender_floor2', passwordHash, 'FLOOR_ATTENDER', 'Ramesh Kumar (Floor 2 Attender)', 'ramesh.attender@sirmv.edu.in', '9740011223', '/avatars/attender.png');
-  insertUser.run('usr-attender-fl3', 'branch-dvg', 'attender_floor3', passwordHash, 'FLOOR_ATTENDER', 'Manjunath S (Floor 3 Attender)', 'manjunath.attender@sirmv.edu.in', '9740022334', '/avatars/attender.png');
+  insertUser.run('usr-attender-fl2', 'branch-dvg', 'attender_floor2', passwordHash, 'FLOOR_ATTENDER', 'Ramesh Kumar (Floor 2 Attender)', 'ramesh.attender@demoerp.edu', '9740011223', '/avatars/attender.png');
+  insertUser.run('usr-attender-fl3', 'branch-dvg', 'attender_floor3', passwordHash, 'FLOOR_ATTENDER', 'Manjunath S (Floor 3 Attender)', 'manjunath.attender@demoerp.edu', '9740022334', '/avatars/attender.png');
 
   // Gate Staff
-  insertUser.run('usr-gate-1', 'branch-dvg', 'gate_staff', passwordHash, 'GATE_STAFF', 'Basavarajappa K (Main Gate Security)', 'security.gate@sirmv.edu.in', '9740033445', '/avatars/security.png');
+  insertUser.run('usr-gate-1', 'branch-dvg', 'gate_staff', passwordHash, 'GATE_STAFF', 'Basavarajappa K (Main Gate Security)', 'security.gate@demoerp.edu', '9740033445', '/avatars/security.png');
 
   // Warden
-  insertUser.run('usr-warden-1', 'branch-dvg', 'warden_boys', passwordHash, 'WARDEN', 'Chandrashekhar M (Boys Hostel Warden)', 'warden.boys@sirmv.edu.in', '9740044556', '/avatars/warden.png');
+  insertUser.run('usr-warden-1', 'branch-dvg', 'warden_boys', passwordHash, 'WARDEN', 'Chandrashekhar M (Boys Hostel Warden)', 'warden.boys@demoerp.edu', '9740044556', '/avatars/warden.png');
 
   // 5. Teacher Profiles
   const insertTeacherProfile = db.prepare(`
@@ -117,12 +117,12 @@ export function seedDatabase() {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
-  insertTeacherProfile.run('tp-hod-phy', 'usr-hod-phy', 'EMP-PHY-001', '/avatars/hod_phy.png', '1978-05-14', '9845044555', 'patil.phy@sirmv.edu.in', '#42, Sir MV Layout, Davangere', 'dept-phy-branch-dvg', 'Professor & HOD', '2015-06-01', 'M.Sc., Ph.D. in Physics', 1);
-  insertTeacherProfile.run('tp-teacher-abc', 'usr-teacher-abc', 'EMP-PHY-002', '/avatars/teacher_abc.png', '1985-08-20', '9845077888', 'anand.abc@sirmv.edu.in', '#120, Vidyanagar, Davangere', 'dept-phy-branch-dvg', 'Senior Physics Lecturer', '2018-07-15', 'M.Sc. Physics, B.Ed', 0);
-  insertTeacherProfile.run('tp-teacher-xyz', 'usr-teacher-xyz', 'EMP-PHY-003', '/avatars/teacher_xyz.png', '1989-11-10', '9845088999', 'sneha.xyz@sirmv.edu.in', '#88, Anjaneya Extension, Davangere', 'dept-phy-branch-dvg', 'Physics Lecturer', '2020-08-01', 'M.Sc. Physics (Gold Medalist)', 0);
-  insertTeacherProfile.run('tp-teacher-pqr', 'usr-teacher-pqr', 'EMP-MAT-001', '/avatars/teacher_pqr.png', '1984-03-25', '9845099000', 'prashanth.pqr@sirmv.edu.in', '#15, PJ Extension, Davangere', 'dept-math-branch-dvg', 'Senior Mathematics Lecturer', '2017-06-10', 'M.Sc. Mathematics', 0);
-  insertTeacherProfile.run('tp-teacher-chem1', 'usr-teacher-chem1', 'EMP-CHE-001', '/avatars/teacher_chem.png', '1982-12-05', '9845100111', 'ramesh.chem@sirmv.edu.in', '#54, SS Layout, Davangere', 'dept-chem-branch-dvg', 'Senior Chemistry Lecturer', '2016-05-20', 'M.Sc., Ph.D. Chemistry', 0);
-  insertTeacherProfile.run('tp-teacher-bio1', 'usr-teacher-bio1', 'EMP-BIO-001', '/avatars/teacher_bio.png', '1990-04-18', '9845111222', 'shwetha.bio@sirmv.edu.in', '#31, KB Extension, Davangere', 'dept-bio-branch-dvg', 'Biology Lecturer', '2021-06-15', 'M.Sc. Biotechnology, B.Ed', 0);
+  insertTeacherProfile.run('tp-hod-phy', 'usr-hod-phy', 'EMP-PHY-001', '/avatars/hod_phy.png', '1978-05-14', '9845044555', 'patil.phy@demoerp.edu', '#42, Sir MV Layout, Davangere', 'dept-phy-branch-dvg', 'Professor & HOD', '2015-06-01', 'M.Sc., Ph.D. in Physics', 1);
+  insertTeacherProfile.run('tp-teacher-abc', 'usr-teacher-abc', 'EMP-PHY-002', '/avatars/teacher_abc.png', '1985-08-20', '9845077888', 'anand.abc@demoerp.edu', '#120, Vidyanagar, Davangere', 'dept-phy-branch-dvg', 'Senior Physics Lecturer', '2018-07-15', 'M.Sc. Physics, B.Ed', 0);
+  insertTeacherProfile.run('tp-teacher-xyz', 'usr-teacher-xyz', 'EMP-PHY-003', '/avatars/teacher_xyz.png', '1989-11-10', '9845088999', 'sneha.xyz@demoerp.edu', '#88, Anjaneya Extension, Davangere', 'dept-phy-branch-dvg', 'Physics Lecturer', '2020-08-01', 'M.Sc. Physics (Gold Medalist)', 0);
+  insertTeacherProfile.run('tp-teacher-pqr', 'usr-teacher-pqr', 'EMP-MAT-001', '/avatars/teacher_pqr.png', '1984-03-25', '9845099000', 'prashanth.pqr@demoerp.edu', '#15, PJ Extension, Davangere', 'dept-math-branch-dvg', 'Senior Mathematics Lecturer', '2017-06-10', 'M.Sc. Mathematics', 0);
+  insertTeacherProfile.run('tp-teacher-chem1', 'usr-teacher-chem1', 'EMP-CHE-001', '/avatars/teacher_chem.png', '1982-12-05', '9845100111', 'ramesh.chem@demoerp.edu', '#54, SS Layout, Davangere', 'dept-chem-branch-dvg', 'Senior Chemistry Lecturer', '2016-05-20', 'M.Sc., Ph.D. Chemistry', 0);
+  insertTeacherProfile.run('tp-teacher-bio1', 'usr-teacher-bio1', 'EMP-BIO-001', '/avatars/teacher_bio.png', '1990-04-18', '9845111222', 'shwetha.bio@demoerp.edu', '#31, KB Extension, Davangere', 'dept-bio-branch-dvg', 'Biology Lecturer', '2021-06-15', 'M.Sc. Biotechnology, B.Ed', 0);
 
   // 6. Teacher Academic Assignments
   const insertAssignment = db.prepare(`
@@ -158,10 +158,10 @@ export function seedDatabase() {
   `);
 
   for (const s of students) {
-    insertUser.run(s.uId, 'branch-dvg', s.uname, passwordHash, 'STUDENT', s.name, `${s.uname}@student.sirmv.edu.in`, '98860' + s.reg.slice(-5), `/avatars/${s.uname}.png`);
+    insertUser.run(s.uId, 'branch-dvg', s.uname, passwordHash, 'STUDENT', s.name, `${s.uname}@student.demoerp.edu`, '98860' + s.reg.slice(-5), `/avatars/${s.uname}.png`);
     insertStudent.run(
       s.id, s.uId, 'branch-dvg', s.reg, s.name, `/avatars/${s.uname}.png`, '2008-06-15', s.gender, '98860' + s.reg.slice(-5),
-      `${s.uname}@student.sirmv.edu.in`, 'Davangere, Karnataka', s.pUser, s.pName, s.pPhone, `${s.pPhone}@parent.com`,
+      `${s.uname}@student.demoerp.edu`, 'Davangere, Karnataka', s.pUser, s.pName, s.pPhone, `${s.pPhone}@parent.com`,
       'cls-2puc-branch-dvg', 'sec-2PUC-A-branch-dvg', 'batch-neet-branch-dvg', s.hostelite
     );
   }
@@ -258,7 +258,7 @@ export function seedDatabase() {
   db.prepare(`
     INSERT OR REPLACE INTO evening_study_sessions (id, branch_id, date, study_hall, floor, start_time, end_time, supervisor_id, remarks)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('ess-20260920', 'branch-dvg', today, 'Study Hall 1 (Dr. Sir MV Block)', 2, '18:30', '21:00', 'usr-warden-1', 'Evening self-study and problem solving session for NEET batch');
+  `).run('ess-20260920', 'branch-dvg', today, 'Study Hall 1 (Main Block)', 2, '18:30', '21:00', 'usr-warden-1', 'Evening self-study and problem solving session for NEET batch');
 
   const insertEveningAtt = db.prepare(`
     INSERT OR REPLACE INTO evening_study_attendance (id, session_id, student_id, entry_time, exit_time, duration_minutes, status, remarks)
@@ -272,7 +272,7 @@ export function seedDatabase() {
   insertEveningAtt.run('esa-5', 'ess-20260920', 'sp-vikram', '18:30', '21:00', 150, 'PRESENT', 'Biology NCERT review');
 
   // 12. Hostel Setup
-  db.prepare(`INSERT OR REPLACE INTO hostels (id, branch_id, name, type) VALUES (?, ?, ?, ?)`).run('hostel-boys-dvg', 'branch-dvg', 'Sir MV Boys Hostel (Kuvempu Block)', 'BOYS');
+  db.prepare(`INSERT OR REPLACE INTO hostels (id, branch_id, name, type) VALUES (?, ?, ?, ?)`).run('hostel-boys-dvg', 'branch-dvg', 'Demo ERP Boys Hostel (Kuvempu Block)', 'BOYS');
   db.prepare(`INSERT OR REPLACE INTO hostel_blocks (id, hostel_id, name) VALUES (?, ?, ?)`).run('block-a-boys', 'hostel-boys-dvg', 'Block A');
   db.prepare(`INSERT OR REPLACE INTO hostel_rooms (id, block_id, room_number, floor, capacity) VALUES (?, ?, ?, ?, ?)`).run('hroom-201', 'block-a-boys', '201', 2, 4);
   db.prepare(`INSERT OR REPLACE INTO hostel_rooms (id, block_id, room_number, floor, capacity) VALUES (?, ?, ?, ?, ?)`).run('hroom-202', 'block-a-boys', '202', 2, 4);
@@ -440,7 +440,7 @@ export function seedDatabase() {
   insertAudit.run('audit-4', 'usr-prin-dvg', 'Dr. B. N. Vishwanath', 'PRINCIPAL', 'OUTPASS_APPROVED', 'outpasses', 'op-1001', JSON.stringify({ student: 'Darshan Gowda', code: '4827', pickup: 'Mr. Ramegowda' }), '192.168.1.2');
   insertAudit.run('audit-5', 'usr-gate-1', 'Basavarajappa K', 'GATE_STAFF', 'GATE_EXIT_RECORDED', 'outpasses', 'op-1001', JSON.stringify({ student: 'Darshan Gowda', exit_time: '14:30:00' }), '192.168.1.90');
 
-  console.log('SIR MV PU College Database seeded successfully with multi-branch data!');
+  console.log('Demo ERP Database seeded successfully with multi-branch data!');
 }
 
 // Run if directly executed

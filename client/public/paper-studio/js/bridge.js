@@ -1,5 +1,5 @@
-// Connects Paper Studio to SIRMV (same origin, so the SIRMV login token is available here).
-// Re-routes its original API paths to /api/paper-studio and attaches the signed-in user's token.
+// Connects Paper Studio to Demo ERP (same origin as the app, so the Demo ERP session applies here).
+// Re-routes its original API paths to /api/paper-studio and sends the signed-in user's cookies + CSRF token.
 (function () {
   try { if (window.self !== window.top) document.documentElement.classList.add("embedded"); } catch (e) { document.documentElement.classList.add("embedded"); }
   var MAP = [
@@ -7,7 +7,7 @@
     [/^\/api\/wizard\//, "/api/paper-studio/wizard/"],
     [/^\/api\/tests\/bank/, "/api/paper-studio/tests-bank"],
   ];
-  // Where SIRMV's API lives (the page that embeds us passes it: it can be a separate backend, not this origin).
+  // Where Demo ERP's API lives (the page that embeds us passes it: it can be a separate backend, not this origin).
   try { document.documentElement.dataset.mode = new URLSearchParams(location.search).get("mode") || ""; } catch (e) { /* none */ }
   var BASE = "";
   try { BASE = (new URLSearchParams(location.search).get("api") || "").replace(/\/$/, ""); } catch (e) { /* none */ }
@@ -16,13 +16,19 @@
     if (typeof input === "string" && input.indexOf("/api/") === 0) {
       for (var i = 0; i < MAP.length; i++) input = input.replace(MAP[i][0], MAP[i][1]);
       if (BASE && BASE !== "/api") input = BASE + input.slice(4);
-      var tok = ""; try { tok = localStorage.getItem("sirmv_token") || ""; } catch (e) { /* blocked */ }
+      // Auth is the Demo ERP httpOnly session cookie; writes also need the CSRF token the app stored for this tab.
       init = init || {};
-      init.headers = Object.assign({}, init.headers || {}, tok ? { Authorization: "Bearer " + tok } : {});
+      init.credentials = "include";
+      var method = String(init.method || "GET").toUpperCase();
+      if (method !== "GET" && method !== "HEAD") {
+        var csrf = ""; try { csrf = sessionStorage.getItem("demo_erp_csrf") || ""; } catch (e) { /* blocked */ }
+        if (!csrf) { var m = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/); csrf = m ? decodeURIComponent(m[1]) : ""; }
+        if (csrf) init.headers = Object.assign({}, init.headers || {}, { "X-CSRFToken": csrf });
+      }
     }
     return orig(input, init);
   };
-  // Inside SIRMV: tell the page how tall we are (no scrollbar of our own) and where the visible part is (for windows).
+  // Inside Demo ERP: tell the page how tall we are (no scrollbar of our own) and where the visible part is (for windows).
   if (document.documentElement.classList.contains("embedded")) {
     var last = 0, root = document.documentElement;
     var report = function () {
