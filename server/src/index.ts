@@ -92,7 +92,7 @@ app.use('/api/branding', brandingRouter);
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'ok',
-    institution: 'SIR MV PU COLLEGE',
+    institution: 'Demo ERP',
     branches: ['Davangere', 'Shivamogga', 'Ballari'],
     timestamp: new Date().toISOString()
   });
@@ -127,7 +127,7 @@ testConnection().then((res) => {
 
 app.listen(PORT, () => {
   console.log(`================================================================`);
-  console.log(`🚀 SIR MV PU COLLEGE Server is running on http://localhost:${PORT}`);
+  console.log(`🚀 Demo ERP Server is running on http://localhost:${PORT}`);
   console.log(`🏢 Branches: Davangere, Shivamogga, Ballari`);
   console.log(`================================================================`);
 });

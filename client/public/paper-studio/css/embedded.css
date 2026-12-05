@@ -1,4 +1,4 @@
-/* Paper Studio shown inside SIRMV: no second header or side rail; its menu becomes a pill row that matches SIRMV. */
+/* Paper Studio shown inside Demo ERP: no second header or side rail; its menu becomes a pill row that matches Demo ERP. */
 html.embedded, html.embedded body { background: transparent; }
 html.embedded body { flex-direction: column; min-height: 0; }
 html.embedded .mt-navbar, html.embedded .rail-logo, html.embedded .rail .hamb { display: none; }
@@ -43,7 +43,7 @@ html.embedded .steps a:hover, html.embedded .steps button:hover { transform: tra
 
 
 /* =====================================================================================================
-   Standard SIRMV page look: no banner. Tests/Questions switch and the tabs use the same segmented buttons as the Tests page
+   Standard Demo ERP page look: no banner. Tests/Questions switch and the tabs use the same segmented buttons as the Tests page
    ===================================================================================================== */
 html.embedded main#main { padding: 0 0 40px; }
 html.embedded .rail { position: static; width: auto; height: auto; flex-direction: row; background: transparent; padding: 0 0 12px; overflow: visible; }
@@ -65,7 +65,7 @@ html.embedded .steps .ic { width: 14px; height: 14px; color: inherit; }
 html.embedded .steps a:hover, html.embedded .steps button:hover { color: #a3161b; transform: none; }
 html.embedded .steps .on, html.embedded .steps .on:hover { background-color: #fff; color: #a3161b; box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
 
-/* one page scroll only: the frame grows to its content (SIRMV sets its height), so no second scrollbar */
+/* one page scroll only: the frame grows to its content (Demo ERP sets its height), so no second scrollbar */
 html.embedded, html.embedded body { overflow: hidden; height: auto; }
 /* big form / list cards: plain white card like the rest of the site, no gold glow or glitter */
 html.embedded .card, html.embedded .qcard { border: 1px solid #e2e8f0; border-radius: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
@@ -74,7 +74,7 @@ html.embedded .card:hover { background-image: none; animation: none; border-colo
 html.embedded .cm-backdrop { position: absolute; inset: auto; left: 0; right: 0; top: var(--vt, 0px); height: var(--vh, 100vh); overflow-y: auto; }
 html.embedded .toast { position: absolute; top: calc(var(--vt, 0px) + 16px); }
 
-/* top-level pages: the SIRMV header above the frame already shows the title and back arrow */
+/* top-level pages: the Demo ERP header above the frame already shows the title and back arrow */
 html.embedded .page-head { display: none; }
 html.embedded[data-inner="1"] .page-head { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid #ded9cf; background: none; max-width: none; }
 html.embedded[data-inner="1"] .page-head h1 { font: 700 18px Poppins, Inter, sans-serif; color: #0f172a; margin: 0; }

@@ -348,7 +348,7 @@ function shuffleQuestionOptions(q: RawQuestion): {
  * Generate Complete 4-Set Examination Suite (P, Q, R, S)
  */
 export async function generateExamSuite(blueprint: BlueprintRequest): Promise<GeneratedExamSuite> {
-  const institutionName = blueprint.institutionName || 'SIR MV PU COLLEGE - SHIVAMOGGA CAMPUS';
+  const institutionName = blueprint.institutionName || 'DEMO ERP';
   const academicYear = blueprint.academicYear || '2026-2027';
   const examId = `EXAM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
 

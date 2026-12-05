@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 async function validateSchema() {
-  console.log('🔄 Validating PostgreSQL schema against Neon PostgreSQL 18...');
+  console.log('🔄 Validating PostgreSQL schema...');
   
   try {
     const schemaPath = path.join(__dirname, 'postgres-schema.sql');
@@ -11,7 +11,7 @@ async function validateSchema() {
 
     // Execute schema creation
     await pgPool.query(sql);
-    console.log('✅ Schema executed successfully on Neon database.');
+    console.log('✅ Schema executed successfully on PostgreSQL database.');
 
     // Fetch all created tables in public schema
     const tablesRes = await pgPool.query(`

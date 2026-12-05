@@ -6,7 +6,7 @@ import { query, execute } from '../database/pgDb';
 
 const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@sirmv.edu.in';
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@demoerp.edu';
 
 let configured = false;
 function ensureConfigured() {

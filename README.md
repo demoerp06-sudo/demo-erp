@@ -1,6 +1,6 @@
-# SIR MV PU College Campus ERP
+# Demo ERP — Campus Management
 
-Campus management for SIR MV PU College: attendance, timetable, exams and board marks, hostel and outpass,
+Campus management for Demo ERP: attendance, timetable, exams and board marks, hostel and outpass,
 admissions, calendar, leaderboard, notices, and Parent Connect (parent and student voice calls).
 Installable as a PWA with push notifications.
 
@@ -8,22 +8,19 @@ Installable as a PWA with push notifications.
 
 - Client: React 19, TypeScript, Vite, Tailwind CSS v4 (`client/`)
 - Server: Express 5, TypeScript, run with `tsx` (`server/`)
-- Database: PostgreSQL (Neon in production), accessed through `server/src/database/pgDb.ts`
+- Database: PostgreSQL (Supabase), accessed through `server/src/database/pgDb.ts`
 - Hosting: Vercel (static client and serverless API)
 
 ## Setup
 
 ```bash
-npm install
+npm install --ignore-scripts
 cd client && npm install && cd ..
-cp .env.example .env        # DATABASE_URL, JWT_SECRET
-npx tsx server/src/database/postgres-seed.ts   # demo data
-npx tsx server/src/index.ts                    # API on :5000
-cd client && npm run dev                       # app on :3000, proxies /api to :5000
+cp .env.example .env                               # DATABASE_URL, JWT_SECRET
+npx tsx server/src/database/validatePgSchema.ts    # create schema
+npx tsx server/src/index.ts                        # API on :5000
+cd client && npm run dev                           # app on :3000, proxies /api to :5000
 ```
-
-Demo logins use `@sirmv.edu.in` addresses, for example `admin@sirmv.edu.in` and `parent@sirmv.edu.in`.
-The seed password is `Demo@12345`. Change it before real use.
 
 ## Client scripts
 
@@ -57,11 +54,9 @@ client/src
 server/src
   routes/       REST endpoints (Parent Connect is /api/parent-connect)
   middleware/   JWT auth and role checks
-  database/     Postgres helpers, schema and seed
-*.sql           optional schema patches, safe to re-run
+  database/     Postgres helpers, consolidated schema (`postgres-schema.sql`) and seed
 ```
 
 ## Deployment
 
-Push to `main`; Vercel builds `client/` and serves `/api` from `server/`. After changing schema, run the
-matching `*.sql` file against the Neon database. Parent Connect creates its own tables on first use.
+Push to `main`; Vercel builds `client/` and serves `/api` from `server/`. Run `npx tsx server/src/database/validatePgSchema.ts` after updating `postgres-schema.sql`. Parent Connect creates its own tables on first use.

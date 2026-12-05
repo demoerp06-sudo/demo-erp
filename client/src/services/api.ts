@@ -1,46 +1,112 @@
-const API_BASE = import.meta.env.VITE_API_URL
+// Django API client. Auth lives in httpOnly cookies set by /api/auth/login (never readable by JS),
+// so every request sends credentials and unsafe methods carry Django's CSRF token.
+export const API_BASE = import.meta.env.VITE_API_URL
   ? (import.meta.env.VITE_API_URL.endsWith('/api') ? import.meta.env.VITE_API_URL : `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`)
   : '/api';
 
-export function getAuthToken(): string | null {
-  return localStorage.getItem('sirmv_token');
+// The CSRF token is not a credential (it is useless without the httpOnly session cookie). It is kept in
+// sessionStorage so the same-origin Paper Studio iframe (public/paper-studio/js/bridge.js) can reuse it.
+const CSRF_STORAGE_KEY = 'demo_erp_csrf';
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS', 'TRACE']);
+let csrfToken: string | null = null;
+let csrfPromise: Promise<string | null> | null = null;
+let refreshPromise: Promise<boolean> | null = null;
+
+function readCookie(name: string): string | null {
+  const m = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
-export function setAuthToken(token: string) {
-  localStorage.setItem('sirmv_token', token);
+export function setCsrfToken(token: string | null | undefined) {
+  if (!token) return;
+  csrfToken = token;
+  try { sessionStorage.setItem(CSRF_STORAGE_KEY, token); } catch { /* storage blocked */ }
 }
 
-export function removeAuthToken() {
-  localStorage.removeItem('sirmv_token');
+function currentCsrfToken(): string | null {
+  if (csrfToken) return csrfToken;
+  try { csrfToken = sessionStorage.getItem(CSRF_STORAGE_KEY); } catch { /* storage blocked */ }
+  // Same-site deployments (dev proxy, or API under the same Cloudflare domain) can read the cookie directly.
+  return csrfToken || readCookie('csrftoken');
 }
 
-export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = getAuthToken();
+/** Fetch a fresh CSRF token from Django (also sets the csrftoken cookie for the API origin). */
+export async function ensureCsrfToken(force = false): Promise<string | null> {
+  if (!force && currentCsrfToken()) return currentCsrfToken();
+  csrfPromise ??= fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => { setCsrfToken(data?.csrfToken); return currentCsrfToken(); })
+    .catch(() => null)
+    .finally(() => { csrfPromise = null; });
+  return csrfPromise;
+}
+
+/** Rotate the access cookie using the httpOnly refresh cookie; resolves false if the session is gone. */
+async function refreshSession(): Promise<boolean> {
+  refreshPromise ??= (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'X-CSRFToken': (await ensureCsrfToken()) || '' }
+      });
+      if (!res.ok) return false;
+      setCsrfToken((await res.json().catch(() => null))?.csrfToken);
+      return true;
+    } catch {
+      return false;
+    }
+  })().finally(() => { refreshPromise = null; });
+  return refreshPromise;
+}
+
+const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/csrf'];
+
+export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _retried = false): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> || {})
   };
 
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-
   if (!(options.body instanceof FormData) && !headers['Content-Type']) {
     headers['Content-Type'] = 'application/json';
+  }
+  if (!SAFE_METHODS.has(method)) {
+    const token = await ensureCsrfToken();
+    if (token) headers['X-CSRFToken'] = token;
   }
 
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
-    headers
+    headers,
+    credentials: 'include'
   });
+
+  if (!response.ok && !_retried && !NO_REFRESH.some((p) => endpoint.startsWith(p))) {
+    // Expired access cookie → refresh once and replay. Stale CSRF token → fetch a new one and replay.
+    if (response.status === 401 && (await refreshSession())) {
+      return apiFetch<T>(endpoint, options, true);
+    }
+    if (response.status === 403 && !SAFE_METHODS.has(method)) {
+      const body = await response.clone().json().catch(() => null);
+      if (String(body?.error || body?.detail || '').startsWith('CSRF Failed')) {
+        await ensureCsrfToken(true);
+        return apiFetch<T>(endpoint, options, true);
+      }
+    }
+  }
 
   if (!response.ok) {
     let errorMessage = `HTTP Error ${response.status}`;
     try {
       const errorData = await response.json();
-      errorMessage = errorData.error || errorData.message || errorMessage;
-    } catch (_) {}
+      errorMessage = errorData.error || errorData.message || errorData.detail || errorMessage;
+    } catch { /* non-JSON error body */ }
     throw new Error(errorMessage);
   }
 
   return response.json();
 }
+
+// Typed path/operation map generated from Django's OpenAPI schema (npm run gen:api).
+export type { paths as ApiPaths, components as ApiComponents } from './api-schema';

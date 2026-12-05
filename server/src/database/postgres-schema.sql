@@ -1,4 +1,4 @@
--- SIR MV PU College PostgreSQL Database Schema (Consolidated)
+-- Demo ERP PostgreSQL Database Schema (Consolidated)
 -- Multi-branch support: Davangere, Shivamogga, Ballari
 -- Compatible with PostgreSQL 14+ / Supabase / Neon Postgres
 
