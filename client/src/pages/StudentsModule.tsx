@@ -244,7 +244,7 @@ export const StudentsModule: React.FC = () => {
   const handleCreateStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/students', {
+      const res = await apiFetch<any>('/students', {
         method: 'POST',
         body: JSON.stringify({ ...createForm, branch_id: currentBranch?.id })
       });
@@ -268,8 +268,8 @@ export const StudentsModule: React.FC = () => {
         parent_phone: '',
         parent_email: ''
       });
-      setNotification({ type: 'success', message: 'Student and guardian successfully enrolled.' });
-      setTimeout(() => setNotification(null), 4000);
+      setNotification({ type: 'success', message: 'Student and guardian successfully enrolled.' + (res?.temporaryPassword ? ` Login: ${res.username} / ${res.temporaryPassword} (note it down - shown once).` : '') });
+      setTimeout(() => setNotification(null), res?.temporaryPassword ? 60000 : 4000);
       loadData();
     } catch (err: any) {
       showToast(err.message, 'error');

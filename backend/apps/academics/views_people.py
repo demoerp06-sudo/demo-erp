@@ -164,11 +164,12 @@ class StaffListCreateView(APIView):
             )
 
         final_username = username or (email.split("@")[0] if email else name.lower().replace(" ", "."))
-        raw_pw = str(password).strip() if password and str(password).strip() else secrets.token_urlsafe(16)
+        generated_pw = not (password and str(password).strip())
+        raw_pw = secrets.token_urlsafe(9) if generated_pw else str(password).strip()
         user = User.objects.create_user(
             username=final_username,
             password=raw_pw,
-            branch_id=data.get("branch_id") or request.user.branch_id,
+            branch_id=data.get("branch_id") or request.user.branch_id or _default_branch_id(),
             role=role,
             staff_category=staff_category,
             email=email,
@@ -182,6 +183,8 @@ class StaffListCreateView(APIView):
                 "success": True,
                 "message": f"{staff_category or role.replace('_', ' ')} staff account created successfully.",
                 "staffId": user.id,
+                "username": user.username,
+                "temporaryPassword": raw_pw if generated_pw else None,
             },
             status=status.HTTP_201_CREATED,
         )
@@ -263,6 +266,11 @@ class StaffAttendanceMarkView(APIView):
 # ---------------------------------------------------------------------------
 # Teachers (/api/teachers/*)
 # ---------------------------------------------------------------------------
+
+
+def _default_branch_id():
+    """First branch, used when the logged-in admin has no branch of their own."""
+    return Branch.objects.order_by("created_at").values_list("id", flat=True).first()
 
 
 def _ensure_required_departments(branch_id: str) -> None:
@@ -597,12 +605,13 @@ class TeacherListCreateView(APIView):
         email = (data.get("email") or "").strip() or None
         phone = data.get("phone") or ""
         username = email.split("@")[0] if email else employee_id.lower()
-        raw_pw = str(data.get("password")).strip() if data.get("password") else secrets.token_urlsafe(16)
+        generated_pw = not (data.get("password") and str(data.get("password")).strip())
+        raw_pw = secrets.token_urlsafe(9) if generated_pw else str(data.get("password")).strip()
         with transaction.atomic():
             user = User.objects.create_user(
                 username=username,
                 password=raw_pw,
-                branch_id=data.get("branch_id") or request.user.branch_id,
+                branch_id=data.get("branch_id") or request.user.branch_id or _default_branch_id(),
                 role="TEACHER",
                 email=email,
                 name=name,
@@ -624,6 +633,8 @@ class TeacherListCreateView(APIView):
                 "success": True,
                 "message": "Teacher profile and account created successfully.",
                 "teacherId": tp.id,
+                "username": user.username,
+                "temporaryPassword": raw_pw if generated_pw else None,
                 "userId": user.id,
             },
             status=status.HTTP_201_CREATED,
@@ -991,7 +1002,8 @@ class StudentListCreateView(APIView):
             return Response({"error": "Username already exists for this student."}, status=status.HTTP_409_CONFLICT)
 
         branch_id = data.get("branch_id") or request.user.branch_id
-        raw_pw = str(data.get("password")).strip() if data.get("password") else secrets.token_urlsafe(16)
+        generated_pw = not (data.get("password") and str(data.get("password")).strip())
+        raw_pw = secrets.token_urlsafe(9) if generated_pw else str(data.get("password")).strip()
         with transaction.atomic():
             user = User.objects.create_user(
                 username=user_username,
@@ -1029,7 +1041,7 @@ class StudentListCreateView(APIView):
                 is_active=True,
             )
         log_audit(request, "STUDENT_CREATED", "student_profiles", sp.id, {"name": sp.name, "register_number": sp.register_number})
-        return Response({"success": True, "id": sp.id, "message": "Student created successfully."}, status=status.HTTP_201_CREATED)
+        return Response({"success": True, "id": sp.id, "message": "Student created successfully.", "username": user.username, "temporaryPassword": raw_pw if generated_pw else None}, status=status.HTTP_201_CREATED)
 
 
 class StudentDetailView(APIView):

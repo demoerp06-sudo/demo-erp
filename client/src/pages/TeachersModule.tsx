@@ -335,7 +335,7 @@ export const TeachersModule: React.FC = () => {
   const handleCreateFaculty = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('/teachers', {
+      const res = await apiFetch<any>('/teachers', {
         method: 'POST',
         body: JSON.stringify(formData)
       });
@@ -350,8 +350,8 @@ export const TeachersModule: React.FC = () => {
         qualification: 'M.Sc., B.Ed',
         experience_years: 3
       });
-      setNotification({ type: 'success', message: 'New faculty member registered successfully.' });
-      setTimeout(() => setNotification(null), 4000);
+      setNotification({ type: 'success', message: 'New faculty member registered successfully.' + (res?.temporaryPassword ? ` Login: ${res.username} / ${res.temporaryPassword} (note it down - shown once).` : '') });
+      setTimeout(() => setNotification(null), res?.temporaryPassword ? 60000 : 4000);
       loadDirectory();
     } catch (err: any) {
       showToast(err.message, 'error');

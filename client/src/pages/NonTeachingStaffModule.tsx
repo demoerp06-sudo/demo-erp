@@ -97,8 +97,8 @@ export const NonTeachingStaffModule: React.FC = () => {
         staff_category: 'Floor In Charge',
         password: ''
       });
-      setNotification({ type: 'success', message: res.message || 'Staff account created successfully.' });
-      setTimeout(() => setNotification(null), 4000);
+      setNotification({ type: 'success', message: (res.message || 'Staff account created successfully.') + (res?.temporaryPassword ? ` Login: ${res.username} / ${res.temporaryPassword} (note it down - shown once).` : '') });
+      setTimeout(() => setNotification(null), res?.temporaryPassword ? 60000 : 4000);
       loadStaff();
     } catch (err: any) {
       showToast(err.message, 'error');
