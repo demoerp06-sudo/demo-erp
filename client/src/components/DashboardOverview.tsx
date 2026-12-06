@@ -61,7 +61,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-xs uppercase font-extrabold tracking-widest text-indigo-300 font-mono">
-                  {currentBranch?.code || 'SIRMV-DVG'} • LIVE OPERATIONAL TERMINAL
+                  {currentBranch?.code || 'DEMO-DVG'} • LIVE OPERATIONAL TERMINAL
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
                   SYSTEM ONLINE

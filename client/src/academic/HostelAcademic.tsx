@@ -17,7 +17,7 @@ export const HostelAcademic: React.FC<{ onExit: () => void; initialTab?: string 
   const [ver, setVer] = useState(0); // bump after a shuffle is applied
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title="Hostel" sub="SIR MV PU College · blocks, rooms, shuffle and outpass" onBack={onExit} />
+      <PageHead title="Hostel" sub="Demo College · blocks, rooms, shuffle and outpass" onBack={onExit} />
       <TabBar items={TABS} value={tab} onChange={setTab} />
       {tab === 'Blueprint' && <Blueprint key={ver} />}
       {tab === 'Room Shuffle' && <ShuffleView onApplied={() => setVer((v) => v + 1)} />}
@@ -61,7 +61,9 @@ const FloorPlan: React.FC<{ block: BlockDef; fi: number; rooms: RoomDef[]; occ: 
   );
 };
 
-export const Blueprint: React.FC = () => {
+const NoBlocks: React.FC = () => <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">No hostel blocks yet. Open <b>Blueprint</b> in the sidebar and add a building first.</div>;
+export const Blueprint: React.FC = () => (BLOCKS.length ? <BlueprintView /> : <NoBlocks />);
+const BlueprintView: React.FC = () => {
   const [bid, setBid] = useState(BLOCKS[0].id);
   const [sel, setSel] = useState<string | null>(null);
   const block = BLOCKS.find((b) => b.id === bid)!;
@@ -112,7 +114,8 @@ export const Blueprint: React.FC = () => {
 type Mode = 'mix' | 'level';
 const seeded = (seed: number) => { let a = seed || 1; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; };
 
-const ShuffleView: React.FC<{ onApplied: () => void }> = ({ onApplied }) => {
+const ShuffleView: React.FC<{ onApplied: () => void }> = ({ onApplied }) => (BLOCKS.length ? <ShuffleInner onApplied={onApplied} /> : <NoBlocks />);
+const ShuffleInner: React.FC<{ onApplied: () => void }> = ({ onApplied }) => {
   const [bid, setBid] = useState(BLOCKS[0].id); const [mode, setMode] = useState<Mode>('mix'); const [seed, setSeed] = useState(1); const [done, setDone] = useState(false);
   const block = BLOCKS.find((b) => b.id === bid)!;
   const students = useMemo(() => hostelOccupants(block.name), [block, done]); // eslint-disable-line react-hooks/exhaustive-deps

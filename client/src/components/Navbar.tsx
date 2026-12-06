@@ -31,32 +31,26 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
-  const { user, currentBranch, quickSwitchUser, logout } = useAuth();
+  const { user, currentBranch, logout } = useAuth();
   const { brand, logoSm } = useBrand();
-  const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const notificationsRef = useRef<HTMLDivElement>(null);
-  const roleSwitcherRef = useRef<HTMLDivElement>(null);
 
   // Close either dropdown the moment the person clicks/taps anywhere else
   // on the page (or presses Escape), same as any standard menu.
   useEffect(() => {
-    if (!showNotifications && !showRoleSwitcher) return;
+    if (!showNotifications) return;
     const handlePointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node;
       if (showNotifications && notificationsRef.current && !notificationsRef.current.contains(target)) {
         setShowNotifications(false);
       }
-      if (showRoleSwitcher && roleSwitcherRef.current && !roleSwitcherRef.current.contains(target)) {
-        setShowRoleSwitcher(false);
-      }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowNotifications(false);
-        setShowRoleSwitcher(false);
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -67,7 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
       document.removeEventListener('touchstart', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showNotifications, showRoleSwitcher]);
+  }, [showNotifications]);
 
   const loadNotifications = async () => {
     try {
@@ -124,19 +118,6 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
     return `${Math.floor(hrs / 24)}d ago`;
   };
 
-  const institutionalRoles = [
-    { email: 'admin@sirmv.edu.in', label: 'Administrator', role: 'ADMIN', color: 'bg-purple-100 text-purple-900' },
-    { email: 'principal@sirmv.edu.in', label: 'College Principal', role: 'PRINCIPAL', color: 'bg-emerald-100 text-emerald-900' },
-    { email: 'hod.physics@sirmv.edu.in', label: 'HOD Physics', role: 'HOD', color: 'bg-blue-100 text-blue-900' },
-    { email: 'lecturer@sirmv.edu.in', label: 'Teaching Faculty', role: 'TEACHER', color: 'bg-amber-100 text-amber-900' },
-    { email: 'attender@sirmv.edu.in', label: 'Floor Operations', role: 'FLOOR_ATTENDER', color: 'bg-orange-100 text-orange-900' },
-    { email: 'staff@sirmv.edu.in', label: 'Administrative Staff', role: 'NON_TEACHING_STAFF', color: 'bg-indigo-100 text-indigo-900' },
-    { email: 'warden@sirmv.edu.in', label: 'Hostel Warden', role: 'WARDEN', color: 'bg-teal-100 text-teal-900' },
-    { email: 'headwarden@sirmv.edu.in', label: 'Chief Warden', role: 'HEAD_WARDEN', color: 'bg-emerald-100 text-emerald-900' },
-    { email: 'student@sirmv.edu.in', label: 'Student Account', role: 'STUDENT', color: 'bg-cyan-100 text-cyan-900' },
-    { email: 'parent@sirmv.edu.in', label: 'Parent Portal', role: 'PARENT', color: 'bg-pink-100 text-pink-900' },
-    { email: 'examdept@sirmv.edu.in', label: 'Exam Department', role: 'EXAM_DEPARTMENT', color: 'bg-violet-100 text-violet-900' }
-  ];
 
   return (
     <header className="mt-navbar sticky top-0 z-40 shadow-md shadow-[#4a0709]/20">
@@ -246,67 +227,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
             )}
           </div>
 
-          {/* Active User Role Badge & Switcher Dropdown */}
-          <div className="relative" ref={roleSwitcherRef}>
-            <button
-              onClick={() => setShowRoleSwitcher(!showRoleSwitcher)}
-              title="Switch role" className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border border-white/15 bg-white/10 hover:bg-white/20 transition"
-            >
-              {user ? <img src={accountPortraitUrl(user)} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-[#d9a85a]/70 shrink-0" /> : <div className="w-7 h-7 rounded-lg bg-[#d9a85a] flex items-center justify-center font-bold text-[#4a0709] text-xs shrink-0">U</div>}
-              <div className="text-left hidden sm:block">
-                <div className="text-xs font-bold text-white leading-tight">
-                  {user?.name || 'Administrator'}
-                </div>
-                <div className="text-[10px] text-[#e6c28f] font-bold uppercase tracking-wider">
-                  {user?.role || 'ADMIN'}
-                </div>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-white/60 ml-0.5 hidden sm:block" />
-            </button>
-
-            {/* Dropdown Menu */}
-            {showRoleSwitcher && (
-              <div className="fixed left-3 right-3 top-16 sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-72 max-w-full sm:max-w-72 bg-white rounded-2xl shadow-2xl border border-[#ecdcc6] py-2 z-50 overflow-hidden">
-                <div className="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                    Switch Role Persona
-                  </span>
-                  <span className="text-[10px] font-mono text-slate-500">Pass: 123456</span>
-                </div>
-
-                <div className="max-h-[60vh] sm:max-h-80 overflow-y-auto py-1">
-                  {institutionalRoles.map((roleItem) => {
-                    const isCurrent = user?.role === roleItem.role;
-                    return (
-                      <button
-                        key={roleItem.role}
-                        onClick={() => {
-                          quickSwitchUser(roleItem.email);
-                          setShowRoleSwitcher(false);
-                        }}
-                        className={`w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center justify-between transition ${
-                          isCurrent ? 'bg-blue-50/50' : ''
-                        }`}
-                      >
-                        <div>
-                          <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                            <span>{roleItem.label}</span>
-                            {isCurrent && <Check className="w-3.5 h-3.5 text-blue-600" />}
-                          </div>
-                          <div className="text-[10px] text-slate-500 font-mono">
-                            {roleItem.email}
-                          </div>
-                        </div>
-                        <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded ${roleItem.color}`}>
-                          {roleItem.role}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+          {/* Signed-in user */}
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-xl border border-white/15 bg-white/10">
+            {user ? <img src={accountPortraitUrl(user)} alt="" className="w-8 h-8 rounded-full object-cover ring-2 ring-[#d9a85a]/70 shrink-0" /> : <div className="w-7 h-7 rounded-lg bg-[#d9a85a]" />}
+            <div className="text-left hidden sm:block">
+              <div className="text-xs font-bold text-white leading-tight">{user?.name || 'Administrator'}</div>
+              <div className="text-[10px] text-[#e6c28f] font-bold uppercase tracking-wider">{user?.role || 'ADMIN'}</div>
+            </div>
           </div>
 
           {/* Logout Button */}

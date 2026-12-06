@@ -1436,7 +1436,7 @@ export const TeachersModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Email</label>
                   <input
                     type="email"
-                    placeholder="raghavendra@sirmv.edu.in"
+                    placeholder="raghavendra@demo.edu"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

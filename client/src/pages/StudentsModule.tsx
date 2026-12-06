@@ -1306,7 +1306,7 @@ export const StudentsModule: React.FC = () => {
                   <label className="block text-xs font-bold text-slate-700 mb-1">Residential Address</label>
                   <input
                     type="text"
-                    placeholder="e.g. MCC B Block, Davangere"
+                    placeholder="e.g. Block B, Main Campus"
                     value={createForm.address}
                     onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })}
                     className="w-full bg-slate-50 border border-[#ded9cf] rounded-xl px-3 py-2 text-xs text-slate-900 outline-none"

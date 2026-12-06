@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { doneOpen, gotoDetail, hasReturn, peekOpen, returnBack, usePS } from './persist';
 import { Eye } from 'lucide-react';
+import { AddButton, AddStaffModal } from './AddForms';
 import {
-  ALL_DEPTS, Period, SLOTS, Staff, Status, SubjectName, WEEKDAYS, attendanceSeries, checkIn, dayName, getStaff, pct, sectionById, staffPeriodStats, staffStatus, staffOf, staffWeekLoad,
+  ALL_DEPTS, Period, SLOTS, Staff, Status, SubjectName, WEEKDAYS, attendanceSeries, checkIn, dayName, getStaff, useStoreVersion, pct, sectionById, staffPeriodStats, staffStatus, staffOf, staffWeekLoad,
 } from './sampleData';
 import { Avatar, EditableCard, PhotoBox, Bar, BarChart, Card, Chip, Donut, GREEN, AMBER, RED, Legend, Pill, PageHead, PeopleModal, PersonRow, StatCard, SubjectIcon, TabBar, GREY } from './ui';
 
@@ -25,8 +26,11 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
   const nav: Nav = lockDept && (navRaw.v === 'home' || (navRaw.v === 'dept' && navRaw.dept !== lockDept)) ? { v: 'dept', dept: lockDept } : navRaw;
   const [via, setVia] = usePS<boolean>('staffs', 'via', false, open ? true : undefined);
   useEffect(() => { if (open) doneOpen('staff'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const manage = null;
+  useStoreVersion();
+  const [adding, setAdding] = useState<SubjectName | 'any' | null>(null);
+  const manage = lockDept ? null : <AddButton label="Add staff" onClick={() => setAdding('any')} />;
   void onManage;
+  const addModal = adding ? <AddStaffModal dept={adding === 'any' ? undefined : adding} onClose={() => setAdding(null)} /> : null;
 
   const [pop, setPop] = useState<{ title: string; rows: PersonRow[]; initial: 'P' | 'A' | 'L' | 'all' } | null>(null);
 
@@ -35,8 +39,9 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
     const show = (title: string, initial: 'P' | 'A' | 'L' | 'all') => setPop({ title, rows: staffRows(all), initial });
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
+        {addModal}
         {pop && <PeopleModal title={pop.title} rows={pop.rows} initial={pop.initial} onClose={() => setPop(null)} onOpen={(id) => { setPop(null); setNav({ v: 'staff', id }); }} />}
-        <PageHead title="Staffs" sub={`SIR MV PU College · ${all.length} staff across ${ALL_DEPTS.length} departments`} onBack={onExit} right={manage} />
+        <PageHead title="Staffs" sub={`Demo College · ${all.length} staff across ${ALL_DEPTS.length} departments`} onBack={onExit} right={manage} />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard label="Total staff" value={all.length} tone="slate" onClick={() => show('All staff · today', 'all')} />
           <StatCard label="Present today" value={t.p} suffix={`${t.pct}% of staff`} tone="green" onClick={() => show('Present today', 'P')} />
@@ -70,7 +75,8 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
     return (
       <div className="space-y-5 max-w-7xl mx-auto">
         <PageHead title={dept} sub={`${list.length} staff · ${g.teaching.length} teaching · ${g.nonTeaching.length} non-teaching`} onBack={() => (lockDept ? onExit() : setNav({ v: 'home' }))} crumbs={lockDept ? [{ label: dept }] : crumbs}
-          right={<SubjectIcon subject={dept} className="w-11 h-11" />} />
+          right={<span className="inline-flex items-center gap-3"><AddButton label="Add staff" onClick={() => setAdding(dept)} /><SubjectIcon subject={dept} className="w-11 h-11" /></span>} />
+        {addModal}
         <TabBar items={['Faculty', 'Attendance']} value={tab} onChange={(t) => setNav({ v: 'dept', dept, tab: t })} />
         {tab === 'Faculty' ? (
           <div className="space-y-6">
@@ -124,7 +130,7 @@ const Group: React.FC<{ title: string; list: Staff[]; onOpen: (id: string) => vo
   </div>
 );
 
-const StatusPill: React.FC<{ st: Status }> = ({ st }) => <Pill tone={st === 'P' ? 'green' : st === 'A' ? 'red' : st === 'L' ? 'amber' : 'grey'}>{st === 'P' ? 'Present' : st === 'A' ? 'Absent' : st === 'L' ? 'Leave' : 'Holiday'}</Pill>;
+const StatusPill: React.FC<{ st: Status }> = ({ st }) => <Pill tone={st === 'P' ? 'green' : st === 'A' ? 'red' : st === 'L' ? 'amber' : 'grey'}>{st === 'P' ? 'Present' : st === 'A' ? 'Absent' : st === 'L' ? 'Leave' : 'Not marked'}</Pill>;
 
 const PeriodSwitch: React.FC<{ value: Period; onChange: (p: Period) => void }> = ({ value, onChange }) => (
   <div className="flex gap-2">{PERIODS.map((p) => <Chip key={p.key} active={value === p.key} onClick={() => onChange(p.key)}>{p.label}</Chip>)}</div>

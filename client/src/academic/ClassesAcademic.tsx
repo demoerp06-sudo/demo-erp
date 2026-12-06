@@ -1,9 +1,10 @@
 import { gotoDetail, usePS } from './persist';
 import React, { useMemo, useState } from 'react';
 import { Settings2 } from 'lucide-react';
+import { AddButton, AddClassModal, AddStudentModal } from './AddForms';
 import {
   SLOTS, WEEKDAYS, allSections, findStudent, fmtDate, getStandards, getStudents, getTimetables, leaderboard, pct, sectionAttendance, sectionById, sectionResults,
-  sectionTestSummary, staffById, standardTotals, SectionDef, StandardDef, StreamDef,
+  sectionTestSummary, useStoreVersion, staffById, standardTotals, SectionDef, StandardDef, StreamDef,
 } from './sampleData';
 import { Avatar, Bar, BarChart, Card, Chip, GREEN, GroupIcon, MAROON, Pill, PageHead, PickCard, StandardIcon, StatCard, SubjectIcon, TabBar, AMBER, RED } from './ui';
 import { StudentGrid, StudentProfile } from './StudentViews';
@@ -12,6 +13,8 @@ type Nav = { v: 'home' } | { v: 'std'; std: string } | { v: 'class'; std: string
 
 export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => void }> = ({ onExit, onManage }) => {
   const [nav, setNav] = usePS<Nav>('classes', 'nav', { v: 'home' });
+  useStoreVersion();
+  const [addCls, setAddCls] = useState<string | null>(null);
   const standards = getStandards();
   const manage = onManage ? (
     <button onClick={onManage} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 hover:text-[#a3161b]"><Settings2 className="w-3.5 h-3.5" /> Manage classes</button>
@@ -20,7 +23,8 @@ export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => vo
   if (nav.v === 'home') {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title="Classes" sub={`SIR MV PU College · ${allSections().length} sections`} onBack={onExit} right={manage} />
+        {addCls !== null && <AddClassModal std={addCls || undefined} onClose={() => setAddCls(null)} />}
+        <PageHead title="Classes" sub={`Demo College · ${allSections().length} sections`} onBack={onExit} right={<span className="inline-flex gap-2">{manage}<AddButton label="Add class" onClick={() => setAddCls('')} /></span>} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {standards.map((s) => {
             const t = standardTotals(s);
@@ -35,7 +39,9 @@ export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => vo
     const std = standards.find((s) => s.id === nav.std)!;
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title={std.full} sub="Choose a class" onBack={() => setNav({ v: 'home' })} crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: std.label }]} />
+        {addCls !== null && <AddClassModal std={addCls || std.id} onClose={() => setAddCls(null)} />}
+        <PageHead title={std.full} sub="Choose a class" onBack={() => setNav({ v: 'home' })} crumbs={[{ label: 'Classes', onClick: () => setNav({ v: 'home' }) }, { label: std.label }]} right={<AddButton label="Add class" onClick={() => setAddCls(std.id)} />} />
+        {std.streams.length === 0 && <Card><p className="text-sm text-slate-600">No classes in {std.label} yet. Use <b>Add class</b> to create the first one.</p></Card>}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {std.streams.map((st) => {
             const secs = st.batches.flatMap((b) => b.sections);
@@ -101,13 +107,17 @@ export const ClassesAcademic: React.FC<{ onExit: () => void; onManage?: () => vo
 // ---------- section page ----------
 const TABS = ['Students', 'Timetable', 'Staffs', 'Attendance', 'Analytics', 'Leaderboard'];
 const SectionPage: React.FC<{ sec: SectionDef; tab: string; setTab: (t: string) => void; onBack: () => void; onHome: () => void; onStd: () => void; onStudent: (id: string) => void }> = ({ sec, tab, setTab, onBack, onHome, onStd, onStudent }) => {
-  const ct = staffById(sec.classTeacherId)!;
+  useStoreVersion();
+  const [addStu, setAddStu] = useState(false);
+  const ct = staffById(sec.classTeacherId);
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
       <PageHead title={sec.title} sub={`${sec.batch} · ${sec.count} students`} onBack={onBack}
         crumbs={[{ label: 'Classes', onClick: onHome }, { label: sec.std === 'LT' ? 'LT' : sec.std + 'th', onClick: onStd }, { label: `${sec.stream} · ${sec.batch}`, onClick: onBack }, { label: `Section ${sec.code}` }]}
         right={<span className="inline-flex items-center gap-2 pl-1 pr-3 py-1 rounded-full border border-[#ecd9bd] bg-[#fffaf2]"><Avatar name={ct.name} size={28} /><span className="text-xs"><span className="text-slate-500">Class teacher </span><b className="text-slate-900">{ct.name}</b></span></span>} />
+      {addStu && <AddStudentModal sectionId={sec.id} onClose={() => setAddStu(false)} />}
       <TabBar items={TABS} value={tab} onChange={setTab} />
+      {tab === 'Students' && <div className="flex justify-end"><AddButton label="Add student" onClick={() => setAddStu(true)} /></div>}
       {tab === 'Students' && <StudentGrid sectionId={sec.id} onOpen={onStudent} />}
       {tab === 'Timetable' && <Timetable sec={sec} />}
       {tab === 'Staffs' && <Staffs sec={sec} />}
@@ -224,8 +234,8 @@ const Attendance: React.FC<{ sec: SectionDef }> = ({ sec }) => {
 const Analytics: React.FC<{ sec: SectionDef }> = ({ sec }) => {
   const tests = sectionTestSummary(sec.id);
   const res = sectionResults(sec.id);
-  const avg = Math.round(tests.reduce((a, t) => a + t.avg, 0) / tests.length);
-  const pass = Math.round(tests.reduce((a, t) => a + pct(t.pass, t.appeared), 0) / tests.length);
+  const avg = tests.length ? Math.round(tests.reduce((a, t) => a + t.avg, 0) / tests.length) : 0;
+  const pass = tests.length ? Math.round(tests.reduce((a, t) => a + pct(t.pass, t.appeared), 0) / tests.length) : 0;
   const subjectAvg = sec.subjects.map((sub) => {
     let m = 0, x = 0; res.forEach((rows) => rows.forEach((t) => { const s = t.subjects.find((q) => q.subject === sub)!; m += s.marks; x += s.max; }));
     return { sub, v: Math.max(0, pct(m, x)) };

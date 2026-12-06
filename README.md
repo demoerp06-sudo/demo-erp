@@ -7,20 +7,34 @@ Installable as a PWA with push notifications.
 ## Stack
 
 - Client: React 19, TypeScript, Vite, Tailwind CSS v4 (`client/`)
-- Server: Express 5, TypeScript, run with `tsx` (`server/`)
-- Database: PostgreSQL (Supabase), accessed through `server/src/database/pgDb.ts`
-- Hosting: Vercel (static client and serverless API)
+- API: Django 5 and Django REST Framework (`backend/`), cookie sessions with CSRF protection
+- Database: PostgreSQL (Supabase), or a local SQLite file in development
+- Hosting: Vercel for the client, Render for the API (`render.yaml`)
 
 ## Setup
 
+Backend (port 8000):
+
 ```bash
-npm install --ignore-scripts
-cd client && npm install && cd ..
-cp .env.example .env                               # DATABASE_URL, JWT_SECRET
-npx tsx server/src/database/validatePgSchema.ts    # create schema
-npx tsx server/src/index.ts                        # API on :5000
-cd client && npm run dev                           # app on :3000, proxies /api to :5000
+cd backend
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cp ../.env.example .env                                  # set DJANGO_SECRET_KEY and DATABASE_URL
+python manage.py migrate
+python manage.py createsuperuser                         # the first admin; role ADMIN
+python manage.py runserver 8000
 ```
+
+Client (port 3000, proxies `/api` to port 8000):
+
+```bash
+cd client
+npm install
+npm run dev
+```
+
+The app starts empty. Sign in as the admin you created, then add branches, classes, staff and students
+from the screens.
 
 ## Client scripts
 
@@ -34,29 +48,32 @@ cd client && npm run dev                           # app on :3000, proxies /api 
 
 ## Environment variables
 
-Server: `DATABASE_URL`, `JWT_SECRET`, optional VAPID keys for push.
+Backend: see `.env.example` (`DJANGO_SECRET_KEY`, `DATABASE_URL`, and for production `DJANGO_ALLOWED_HOSTS`,
+`CORS_ALLOWED_ORIGINS`, `COOKIE_DOMAIN`). Optional VAPID keys enable push notifications.
 
-Client build (optional, used for SEO tags): `VITE_SITE_URL` (canonical, og:url, og:image, sitemap.xml and
-JSON-LD are emitted only when this is set), `VITE_ORG_PHONE`, `VITE_ORG_ADDRESS`,
-`VITE_ORG_SOCIAL` (comma-separated profile URLs).
+Client build (optional): `VITE_API_URL` (API address when it is not on the same origin),
+`VITE_DEV_API_PROXY` (dev proxy target, default `http://127.0.0.1:8000`), `VITE_SITE_URL` (SEO tags),
+`VITE_ORG_PHONE`, `VITE_ORG_ADDRESS`, `VITE_ORG_SOCIAL`.
 
 ## Structure
 
 ```
 client/src
-  academic/     role-based screens (students, staff, exams, hostel, parent connect)
+  academic/     role-based screens (students, staff, classes, exams, hostel, parent connect)
   components/   shared UI (navbar, sidebar, call overlay, error boundaries)
-  context/      auth and call state
+  context/      auth and brand state
   pages/        standalone pages and modules
-  services/     API clients
+  services/     API client
   utils/        helpers (rbac, portraits, effects)
   sw.ts         service worker (precache, push, image cache)
-server/src
-  routes/       REST endpoints (Parent Connect is /api/parent-connect)
-  middleware/   JWT auth and role checks
-  database/     Postgres helpers, consolidated schema (`postgres-schema.sql`) and seed
+backend
+  config/       Django settings (base, dev, prod, test), URLs
+  apps/         accounts, academics, attendance, campus, exams, core, common, workers
+  tests/        pytest suite
+k6/             load test for exam day
 ```
 
 ## Deployment
 
-Push to `main`; Vercel builds `client/` and serves `/api` from `server/`. Run `npx tsx server/src/database/validatePgSchema.ts` after updating `postgres-schema.sql`. Parent Connect creates its own tables on first use.
+Push to `main`. Vercel builds `client/`; Render runs the API from `backend/` using `render.yaml`.
+Run `python manage.py migrate` after each deploy that adds migrations.

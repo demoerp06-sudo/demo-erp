@@ -29,7 +29,7 @@ export const AttendanceAcademic: React.FC<{ onExit: () => void }> = ({ onExit })
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
         {popup}
-        <PageHead title="Attendance" sub="SIR MV PU College · students, staff and classrooms" onBack={onExit} />
+        <PageHead title="Attendance" sub="Demo College · students, staff and classrooms" onBack={onExit} />
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <StatCard label="Students present" value={today.p} suffix={`${today.pct}% of ${everyone.length}`} tone="green" onClick={() => showStudents('Students present', everyone, prevWorkday(), 'P')} />
           <StatCard label="Students absent" value={today.a} onClick={() => showStudents('Students absent', everyone, prevWorkday(), 'A')} />

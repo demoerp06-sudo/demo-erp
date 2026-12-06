@@ -21,6 +21,7 @@ const TOWNS = ['Shivamogga', 'Bhadravathi', 'Sagara', 'Thirthahalli', 'Shikaripu
 const mulberry = (seed: number) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 const baseApplicants = (): Applicant[] => {
+  if (Math.random() >= 0) return [];
   const r = mulberry(2026);
   const w: Stage[] = ['Enquiry', 'Enquiry', 'Applied', 'Applied', 'Applied', 'Documents verified', 'Documents verified', 'Seat offered', 'Fee paid', 'Admitted', 'Admitted', 'Admitted', 'Rejected'];
   return Array.from({ length: 72 }, (_, i) => {
@@ -60,7 +61,7 @@ export const AdmissionAcademic: React.FC<{ onExit: () => void }> = ({ onExit }) 
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title="Admission" sub="SIR MV PU College · 2026-27 intake · enquiries, applications and seats" onBack={onExit}
+      <PageHead title="Admission" sub="Demo College · 2026-27 intake · enquiries, applications and seats" onBack={onExit}
         right={<button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-bold hover:bg-[#8f1218]"><Plus className="w-3.5 h-3.5" />New application</button>} />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <StatCard label="Total applicants" value={all.length} tone="slate" />

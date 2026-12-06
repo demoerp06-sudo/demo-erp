@@ -51,7 +51,7 @@ export const LeaderboardAcademic: React.FC<{ onExit: () => void; only?: string[]
   const f = (v: number, d = 2) => v.toFixed(d);
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <PageHead title="Leaderboard" sub={`SIR MV PU College · ${rows.length} students · all tests so far`} onBack={onExit} right={<Trophy className="w-6 h-6 text-[#c28535]" />} />
+      <PageHead title="Leaderboard" sub={`Demo College · ${rows.length} students · all tests so far`} onBack={onExit} right={<Trophy className="w-6 h-6 text-[#c28535]" />} />
       <TabBar items={TABS} value={tab} onChange={setTab} />
       <div className="flex flex-wrap items-center gap-2">
         {['All', ...standards.map((s) => s.id)].map((id) => <Chip key={id} active={std === id} onClick={() => setStd(id)}>{id === 'All' ? 'All classes' : standards.find((s) => s.id === id)!.label}</Chip>)}

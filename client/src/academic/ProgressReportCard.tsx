@@ -7,8 +7,8 @@ import { Student, TestResult, SubjectName, examFamily, sectionById, sectionResul
 // PU examination marks, NEET / JEE / CET objective tests, signatures and counselling.
 
 const RED = '#e0301e';
-const ADDRESS = 'Near Govt ITI College, Hadadi Road, Davangere – 577005';
-const CONTACT = 'Phone: +91 08192261200, Email: sirmvpu@gmail.com';
+const ADDRESS = 'Demo address, Demo City – 000000';
+const CONTACT = 'Phone: +91 00000 00000, Email: demo@example.com';
 
 const dmy = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}-${m}-${y}`; };
 const strHash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return Math.abs(h >>> 0); };

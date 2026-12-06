@@ -8,73 +8,8 @@ export const LiveClassModule: React.FC = () => {
   const [selectedSubject, setSelectedSubject] = useState('ALL');
   const [activeVideo, setActiveVideo] = useState<any | null>(null);
 
-  const recordings = [
-    {
-      id: 'rec-101',
-      subject: 'Physics',
-      code: 'PHY101',
-      title: 'Thermodynamics: 2nd Law & Carnot Engine Efficiency',
-      faculty: 'Dr. K. S. Venkatesh',
-      date: '2026-09-22',
-      duration: '45 mins',
-      views: 38,
-      chapter: 'Chapter 11: Thermodynamics',
-      description: 'Derivation of work done in isothermal/adiabatic expansion and Carnot cycle efficiency.',
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-    },
-    {
-      id: 'rec-102',
-      subject: 'Chemistry',
-      code: 'CHE101',
-      title: 'Organic Chemistry: Reaction Mechanisms & Aldehydes',
-      faculty: 'Prof. Shwetha Murthy',
-      date: '2026-09-21',
-      duration: '42 mins',
-      views: 44,
-      chapter: 'Chapter 12: Aldehydes, Ketones & Carboxylic Acids',
-      description: 'Nucleophilic addition reactions and mechanism of aldol condensation.',
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
-    },
-    {
-      id: 'rec-103',
-      subject: 'Mathematics',
-      code: 'MAT101',
-      title: 'Calculus: Definite Integrals & Area Under Curves',
-      faculty: 'Dr. N. R. Nagaraj',
-      date: '2026-09-20',
-      duration: '48 mins',
-      views: 52,
-      chapter: 'Chapter 8: Application of Integrals',
-      description: 'Techniques of finding area enclosed between parabolas and straight lines with JEE shortcuts.',
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4'
-    },
-    {
-      id: 'rec-104',
-      subject: 'Biology',
-      code: 'BIO101',
-      title: 'Human Physiology: Endocrine System & Hormone Action',
-      faculty: 'Mrs. Anupama Hegde',
-      date: '2026-09-19',
-      duration: '40 mins',
-      views: 41,
-      chapter: 'Chapter 22: Chemical Coordination & Integration',
-      description: 'Mechanism of hormone action, pituitary gland secretion pathways, and NEET high-yield questions.',
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4'
-    },
-    {
-      id: 'rec-105',
-      subject: 'Computer Science',
-      code: 'CS101',
-      title: 'Object-Oriented Programming: Virtual Functions & Polymorphism',
-      faculty: 'Mr. Chethan Kumar',
-      date: '2026-09-18',
-      duration: '45 mins',
-      views: 29,
-      chapter: 'Chapter 7: Classes and Objects in C++',
-      description: 'Runtime polymorphism using virtual functions and abstract base classes.',
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4'
-    }
-  ];
+  // Recordings are added by teachers; none exist until the first lecture is uploaded.
+  const recordings: { id: string; subject: string; code: string; title: string; faculty: string; date: string; duration: string; views: number; chapter: string; description: string; videoUrl: string }[] = [];
 
   const filtered = selectedSubject === 'ALL'
     ? recordings
@@ -159,6 +94,7 @@ export const LiveClassModule: React.FC = () => {
 
       {/* Recordings Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {filtered.length === 0 && <p className="col-span-full text-center text-sm text-slate-500 py-12">No recorded lectures yet.</p>}
         {filtered.map((item) => (
           <div
             key={item.id}

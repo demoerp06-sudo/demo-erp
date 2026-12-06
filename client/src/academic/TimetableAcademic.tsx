@@ -27,7 +27,7 @@ export const TimetableAcademic: React.FC<{ onExit: () => void; only?: string[]; 
   if (nav.v === 'home') {
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title="Timetable" sub={`SIR MV PU College · ${allSections().length} sections`} onBack={onExit} right={<button onClick={() => setNav({ v: 'gen' })} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">Timetable generator</button>} />
+        <PageHead title="Timetable" sub={`Demo College · ${allSections().length} sections`} onBack={onExit} right={<button onClick={() => setNav({ v: 'gen' })} className="px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold">Timetable generator</button>} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {standards.map((s) => { const t = standardTotals(s); return <PickCard key={s.id} icon={<StandardIcon id={s.id} />} title={s.full} lines={[`${t.classes} Classes`, `${t.students} Students`]} onClick={() => setNav({ v: 'std', std: s.id })} />; })}
         </div>

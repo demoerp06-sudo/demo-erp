@@ -82,7 +82,7 @@ export const Crumbs: React.FC<{ items: { label: string; onClick?: () => void }[]
 
 export const PageHead: React.FC<{ title: string; sub?: string; onBack: () => void; crumbs?: { label: string; onClick?: () => void }[]; right?: React.ReactNode }> = ({ title, sub, onBack, crumbs, right }) => {
   const { brand } = useBrand();
-  const subText = sub?.replace(/^Demo ERP/, brand.collegeName);
+  const subText = sub?.replace(/^Demo College/, brand.collegeName);
   return (
   <div className="pb-3 border-b border-[#ded9cf] space-y-2">
     {crumbs && <Crumbs items={crumbs} />}

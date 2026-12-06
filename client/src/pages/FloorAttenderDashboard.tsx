@@ -470,7 +470,7 @@ export const FloorAttenderDashboard: React.FC<FloorAttenderDashboardProps> = ({
                 <label className="block font-bold text-slate-700 mb-1">Class Recording URL (For Absent Students)</label>
                 <input
                   type="text"
-                  placeholder="e.g. https://storage.demoerp.edu/recordings/lecture.mp4"
+                  placeholder="e.g. https://institution-storage.demo.edu/recordings/phy_thermo_2026.mp4"
                   value={recordingUrl}
                   onChange={(e) => setRecordingUrl(e.target.value)}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 outline-none"

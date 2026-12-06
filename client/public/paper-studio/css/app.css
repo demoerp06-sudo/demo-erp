@@ -1,7 +1,7 @@
 /* App interface in the reference video's theme: white sidebar, blue title banner, tab row
    with a blue underline, light page, white cards, blue / green / grey buttons.
    (The printed paper is styled in paper.css.) */
-/* Campus ERP palette (manchestertech): maroon + red + gold, Inter / Poppins, rounded cards */
+/* Campus ERP palette (demo): maroon + red + gold, Inter / Poppins, rounded cards */
 :root {
   --mt-maroon: #4a0709; --mt-maroon-2: #971319; --mt-red: #d71920; --mt-red-dark: #b3121a;
   --mt-gold: #c28535; --mt-gold-btn: #d9a85a; --mt-gold-light: #e6c28f; --mt-gold-soft: #fbf3e6;
