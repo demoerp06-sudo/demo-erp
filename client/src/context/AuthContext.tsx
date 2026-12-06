@@ -1,11 +1,6 @@
 import { accountStaff } from '../academic/sampleData';
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { apiFetch, ensureCsrfToken, setCsrfToken } from '../services/api';
-
-const LAST_USER_KEY = 'mt-last-user';
-
-// Tokens from the pre-Django build lived in localStorage; drop them so nothing readable by JS lingers.
-try { localStorage.removeItem('demo_erp_token'); } catch { /* storage blocked */ }
+import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from '../services/api';
 
 export type UserRole =
   | 'ADMIN'
@@ -79,8 +74,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // a user remembered from the last visit shows the workspace straight away; the server check runs in the background
-  // (the session itself is an httpOnly cookie, so only the non-secret profile is cached here)
-  const cached = (() => { try { return JSON.parse(localStorage.getItem(LAST_USER_KEY) || 'null') as User | null; } catch { return null; } })();
+  const cached = (() => { try { return getAuthToken() ? (JSON.parse(localStorage.getItem('mt-last-user') || 'null') as User | null) : null; } catch { return null; } })();
   const [user, setUser] = useState<User | null>(cached);
   const [branches, setBranches] = useState<Branch[]>(DEFAULT_BRANCHES);
   const [currentBranch, setCurrentBranch] = useState<Branch | null>(DEFAULT_BRANCHES[0]);
@@ -111,13 +105,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadBranches();
   }, []);
 
-  // Check the session cookie (apiFetch transparently refreshes an expired access cookie once)
+  // Check initial user from token
   useEffect(() => {
     async function checkAuth() {
+      const token = getAuthToken();
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
-        await ensureCsrfToken();
         const res = await apiFetch<{ user: User }>('/auth/me');
-<<<<<<< HEAD
         if (res?.user) {
           setUser(res.user);
         }
@@ -127,11 +125,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try { demo = token === 'sirmv_demo_token_shivamogga' ? (JSON.parse(localStorage.getItem('mt-demo-user') || 'null') as User | null) : null; } catch { /* ignore */ }
         if (demo) setUser(demo);
         else { removeAuthToken(); setUser(null); }
-=======
-        setUser(res?.user ?? null);
-      } catch {
-        setUser(null);
->>>>>>> d72d09e47bee864593994e81009522f561b7ec6b
       } finally {
         setIsLoading(false);
       }
@@ -140,7 +133,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     checkAuth();
   }, []);
 
-  useEffect(() => { try { if (user) localStorage.setItem(LAST_USER_KEY, JSON.stringify(user)); else if (!isLoading) localStorage.removeItem(LAST_USER_KEY); } catch { /* ignore */ } }, [user, isLoading]);
+  useEffect(() => { try { if (user) localStorage.setItem('mt-last-user', JSON.stringify(user)); else if (!isLoading) localStorage.removeItem('mt-last-user'); } catch { /* ignore */ } }, [user, isLoading]);
 
   // Update current branch based on user
   useEffect(() => {
@@ -153,7 +146,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const login = async (identifier: string, password: string = '123456', silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-<<<<<<< HEAD
       // demo accounts use "123456" on the sign-in page but "Demo@12345" on the server: try both, so the
       // person gets a real session (calls, notifications, saved data) instead of the offline demo one
       let res: { token: string; user: User } | null = null;
@@ -166,13 +158,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (!res) throw lastErr;
       setAuthToken(res.token);
-=======
-      const res = await apiFetch<{ csrfToken: string; user: User }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: identifier, username: identifier, password })
-      });
-      setCsrfToken(res.csrfToken); // login rotates Django's CSRF token
->>>>>>> d72d09e47bee864593994e81009522f561b7ec6b
       setUser(res.user);
       try { localStorage.removeItem('mt-demo-user'); } catch { /* ignore */ }
     } catch (err) {
@@ -184,9 +169,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    removeAuthToken();
     setUser(null);
-    // Server clears the httpOnly cookies; the UI logs out immediately either way.
-    apiFetch('/auth/logout', { method: 'POST' }).catch(() => { /* already signed out */ });
   };
 
   const switchBranch = (branchId: string) => {
