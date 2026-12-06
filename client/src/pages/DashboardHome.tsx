@@ -34,10 +34,6 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
                 {user?.role?.replace('_', ' ') || 'INSTITUTIONAL ACCESS'}
               </span>
               <span className="text-xs text-white/70 font-medium">
-                {/* TEMPORARY: displaying the campus as "SIRMV Campus" regardless of the
-                    account's real assigned branch, per request — swap this
-                    back to the plain currentBranch?.name line below once
-                    the proper multi-campus display is sorted out. */}
                 • {brand.campusName}
               </span>
             </div>
@@ -46,7 +42,7 @@ export const DashboardHome: React.FC<DashboardHomeProps> = ({ onNavigateTab }) =
             </h1>
             <p className="text-sm font-medium text-white/85">{roleTitle}</p>
             <p className="text-xs text-white/65 max-w-2xl leading-relaxed">
-              {roleSubtitle.replace('SIR MV PU College - SIRMV Campus', `${brand.collegeName} - ${brand.campusName}`).replace('SIR MV PU College', brand.collegeName)}
+              {roleSubtitle.replace('Demo ERP - Demo ERP Campus', `${brand.collegeName} - ${brand.campusName}`).replace('Demo ERP', brand.collegeName)}
             </p>
           </div>
 

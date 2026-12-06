@@ -1,1 +1,0 @@
-"""Attendance domain app."""

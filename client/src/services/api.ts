@@ -26,6 +26,7 @@ export function setCsrfToken(token: string | null | undefined) {
 function currentCsrfToken(): string | null {
   if (csrfToken) return csrfToken;
   try { csrfToken = sessionStorage.getItem(CSRF_STORAGE_KEY); } catch { /* storage blocked */ }
+  // Same-site deployments (dev proxy, or API under the same Cloudflare domain) can read the cookie directly.
   return csrfToken || readCookie('csrftoken');
 }
 
@@ -82,6 +83,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _
   });
 
   if (!response.ok && !_retried && !NO_REFRESH.some((p) => endpoint.startsWith(p))) {
+    // Expired access cookie → refresh once and replay. Stale CSRF token → fetch a new one and replay.
     if (response.status === 401 && (await refreshSession())) {
       return apiFetch<T>(endpoint, options, true);
     }
@@ -105,3 +107,6 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _
 
   return response.json();
 }
+
+// Typed path/operation map generated from Django's OpenAPI schema (npm run gen:api).
+export type { paths as ApiPaths, components as ApiComponents } from './api-schema';

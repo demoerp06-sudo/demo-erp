@@ -18,6 +18,7 @@ import { AttendanceAcademic } from './academic/AttendanceAcademic';
 import { ExamAcademic } from './academic/ExamAcademic';
 import { ReportsAcademic } from './academic/ReportsAcademic';
 import { TimetableAcademic } from './academic/TimetableAcademic';
+import { ExamManagementModule } from './pages/ExamManagementModule';
 import { BlueprintModule } from './academic/BlueprintModule';
 import { sectionsFor as scopedSections, deptOfHod } from './academic/scope';
 import { TimetableGenerator } from './academic/TimetableGenerator';
@@ -253,36 +254,17 @@ export function App() {
           <Suspense fallback={<AcademicLoading />}>
           {activeTab === 'dashboard-home' ? (
             <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
-          ) : activeTab === 'staffs' && (leadRole || user?.role === 'EXAM_DEPARTMENT' || !!myDept) ? (
-            <Suspense fallback={<AcademicLoading />}><StaffsAcademic onExit={() => setActiveTab('dashboard-home')} lockDept={myDept || undefined} /></Suspense>
-          ) : activeTab === 'students' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
-          ) : activeTab === 'classes' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ClassesAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'attendance' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><AttendanceAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'hostel' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'gate-pass' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></Suspense>
-          ) : activeTab === 'reports' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ReportsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'timetable' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
+
           ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
             <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
+
           ) : activeTab === 'admission' ? (
             <AdmissionAcademic onExit={() => selectTab('dashboard-home')} />
+
           ) : activeTab === 'parent-connect' ? (
             <ParentConnectAcademic onExit={() => selectTab('dashboard-home')} />
-          ) : activeTab === 'leaderboard' && academicRole ? (
-            <LeaderboardAcademic onExit={() => selectTab('dashboard-home')} only={myClasses} />
           ) : activeTab === 'exam-management' ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} onOpenBlueprint={() => selectTab('blueprint')} /></Suspense>
-          ) : activeTab === 'my-exam-duty' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Notifications" /></Suspense>
-          ) : activeTab === 'invigilator-requests' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Duty requests" /></Suspense>
+            <ExamManagementModule />
           ) : activeTab === 'staffs' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#ded9cf]">

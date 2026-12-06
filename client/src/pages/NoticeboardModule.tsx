@@ -35,7 +35,7 @@ export const NoticeboardModule: React.FC = () => {
       const res = await apiFetch<{ announcements: Announcement[] }>(
         `/announcements${branchId ? `?branch_id=${branchId}` : ''}`
       );
-      setAnnouncements(res.announcements || []);
+      setAnnouncements(res.announcements);
     } catch (err: any) {
       setError(err.message);
     } finally {

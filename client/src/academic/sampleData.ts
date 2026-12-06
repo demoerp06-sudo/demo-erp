@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 // Sample data for the academic flow (Students / Classes / Staffs).
 // Everything is generated deterministically so screens look the same on every
 // load. Swap these functions for API calls when the database is connected.
@@ -7,18 +6,6 @@ export type Status = 'P' | 'A' | 'L' | 'H';
 export type SubjectName =
   | 'Physics' | 'Chemistry' | 'Mathematics' | 'Biology' | 'Computer Science'
   | 'English' | 'Kannada' | 'Hindi' | 'Sanskrit' | 'Administration';
-
-// The app starts empty. Everything below is kept in this browser's storage and edited with the Add screens.
-interface Store { staff: Staff[]; sections: SectionDef[]; students: Student[] }
-const STORE_KEY = 'erp-store-v1';
-const loadStore = (): Store => {
-  try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (v && Array.isArray(v.staff)) return { staff: v.staff, sections: v.sections || [], students: v.students || [] }; } catch { /* none */ }
-  return { staff: [], sections: [], students: [] };
-};
-const store: Store = loadStore();
-const listeners = new Set<() => void>();
-export const useStoreVersion = () => { const [, set] = useState(0); useEffect(() => { const f = () => set((n) => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []); };
-const persist = () => { listeners.forEach((f) => f()); try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* storage blocked */ } stdCache = null; ttCache = null; };
 
 // ---------- helpers ----------
 const hash = (s: string) => {
@@ -58,8 +45,28 @@ export interface BatchDef { name: string; sections: SectionDef[] }
 export interface StreamDef { stream: string; label: string; subjects: SubjectName[]; batches: BatchDef[] }
 export interface StandardDef { id: string; label: string; full: string; streams: StreamDef[] }
 
-export const PCMB: SubjectName[] = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
-export const PCMC: SubjectName[] = ['Physics', 'Chemistry', 'Mathematics', 'Computer Science'];
+const PCMB: SubjectName[] = ['Physics', 'Chemistry', 'Mathematics', 'Biology'];
+const PCMC: SubjectName[] = ['Physics', 'Chemistry', 'Mathematics', 'Computer Science'];
+
+const plan: { id: string; label: string; full: string; streams: { stream: string; label: string; batches: { name: string; secs: [string, number][] }[] }[] }[] = [
+  { id: '11', label: '11th', full: '11th - Standard', streams: [
+    { stream: 'PCMB', label: 'Physics, Chemistry, Maths, Biology', batches: [
+      { name: 'NEET Foundation', secs: [['FTB', 30], ['ATB', 30]] },
+      { name: 'KCET Regular', secs: [['KTB', 30]] } ] },
+    { stream: 'PCMC', label: 'Physics, Chemistry, Maths, Computer Science', batches: [
+      { name: 'JEE Foundation', secs: [['JTB', 30]] } ] } ] },
+  { id: '12', label: '12th', full: '12th - Standard', streams: [
+    { stream: 'PCMB', label: 'Physics, Chemistry, Maths, Biology', batches: [
+      { name: 'NEET Achievers', secs: [['FTB', 30], ['ATB', 30]] },
+      { name: 'KCET Regular', secs: [['KTB', 30]] } ] },
+    { stream: 'PCMC', label: 'Physics, Chemistry, Maths, Computer Science', batches: [
+      { name: 'JEE Achievers', secs: [['JTB', 30]] } ] } ] },
+  { id: 'LT', label: 'LT', full: 'LT - Long Term', streams: [
+    { stream: 'PCMB', label: 'Physics, Chemistry, Maths, Biology', batches: [
+      { name: 'NEET Repeaters', secs: [['LTB', 30], ['LTC', 30]] } ] },
+    { stream: 'PCMC', label: 'Physics, Chemistry, Maths, Computer Science', batches: [
+      { name: 'JEE Repeaters', secs: [['LTJ', 30]] } ] } ] },
+];
 
 // ---------- staff ----------
 export interface Staff {
@@ -79,17 +86,44 @@ const NT_ROLES: Record<string, string[]> = {
 };
 const QUAL: Record<string, string> = { Physics: 'M.Sc Physics, B.Ed', Chemistry: 'M.Sc Chemistry, B.Ed', Mathematics: 'M.Sc Mathematics, B.Ed', Biology: 'M.Sc Zoology, B.Ed', 'Computer Science': 'MCA, B.Ed', English: 'M.A English, B.Ed', Kannada: 'M.A Kannada, B.Ed', Hindi: 'M.A Hindi, B.Ed', Sanskrit: 'M.A Sanskrit, B.Ed', Administration: 'B.Com / MBA' };
 
-export const getStaff = (): Staff[] => store.staff;
-export interface NewStaff { name: string; gender: 'Male' | 'Female'; role: Staff['role']; designation: string; subject: SubjectName; mobile: string; email: string; empId: string; qualification: string; experience: number; region: string; joined: string }
-export const addStaff = (n: NewStaff): Staff => {
-  const id = `stf-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
-  const st: Staff = { id, ...n, empId: n.empId || `EMP${1000 + store.staff.length + 1}` };
-  if (st.role === 'HOD') store.staff.forEach((x) => { if (x.subject === st.subject && x.role === 'HOD') x.role = 'Teacher'; });
-  store.staff.push(st); persist(); return st;
+let staffCache: Staff[] | null = null;
+export const getStaff = (): Staff[] => {
+  if (true) return [];
+  if (staffCache) return staffCache;
+  const out: Staff[] = [];
+  const regions = ['Shivamogga', 'Davangere', 'Ballari', 'Bhadravati', 'Hassan', 'Tumakuru'];
+  ALL_DEPTS.forEach((dept) => {
+    const r = rng('staff-' + dept);
+    const mk = (idx: number, role: Staff['role'], designation: string) => {
+      const female = r() > 0.55;
+      const name = `${female ? 'Mrs.' : 'Mr.'} ${pick(r, female ? FIRST_F : FIRST_M)} ${pick(r, LAST)}`;
+      const slug = name.toLowerCase().replace(/[^a-z]/g, '');
+      out.push({
+        id: `stf-${dept.replace(/\s/g, '').toLowerCase()}-${idx}`, name, gender: female ? 'Female' : 'Male', role, designation, subject: dept,
+        mobile: `9${Math.floor(r() * 900000000 + 100000000)}`, email: `${slug.slice(3, 14)}@sirmv.edu.in`,
+        empId: `EMP${1000 + out.length}`, qualification: QUAL[dept], experience: 2 + Math.floor(r() * 18), region: pick(r, regions),
+        joined: `${2008 + Math.floor(r() * 16)}-0${1 + Math.floor(r() * 8)}-${10 + Math.floor(r() * 15)}`,
+      });
+    };
+    if (dept !== 'Administration') {
+      mk(0, 'HOD', `HOD - ${dept}`);
+      for (let i = 1; i <= TEACHER_COUNT[dept]; i++) mk(i, 'Teacher', `${i % 2 ? 'Senior ' : ''}Lecturer - ${dept}`);
+    }
+    (NT_ROLES[dept] || []).forEach((d, i) => mk(50 + i, 'Non-Teaching', d));
+  });
+  // admin head
+  const admin = out.find((s) => s.subject === 'Administration');
+  if (admin) { admin.role = 'HOD'; admin.designation = 'Office Superintendent (Head)'; }
+  staffCache = out;
+  return out;
 };
-const UNASSIGNED: Staff = { id: '', name: 'Not assigned', gender: 'Male', role: 'Teacher', designation: '', subject: 'Administration', mobile: '', email: '', empId: '', qualification: '', experience: 0, region: '', joined: '' };
 // Each demo login is one real person from the staff list, so names and requests stay consistent everywhere.
-export const accountStaff = (_email?: string, _role?: string): Staff | null => null;
+export const accountStaff = (email?: string, role?: string): Staff | null => {
+  const e = (email || '').toLowerCase();
+  if (role === 'HOD' || e.startsWith('hod.')) { const d = (TEACHING_SUBJECTS.find((x) => e.includes(x.toLowerCase().replace(/\s/g, ''))) || 'Physics') as SubjectName; return getStaff().find((x) => x.subject === d && x.role === 'HOD') || null; }
+  if (role === 'TEACHER') return getStaff().find((x) => x.subject === 'Physics' && x.role === 'Teacher') || null;
+  return null;
+};
 export const staffOf = (dept: SubjectName) => {
   const all = getStaff().filter((s) => s.subject === dept);
   return {
@@ -101,39 +135,35 @@ export const staffOf = (dept: SubjectName) => {
 
 // ---------- sections ----------
 let stdCache: StandardDef[] | null = null;
-const STD_INFO: { id: string; label: string; full: string }[] = [
-  { id: '11', label: '11th', full: '11th - Standard' }, { id: '12', label: '12th', full: '12th - Standard' }, { id: 'LT', label: 'LT', full: 'LT - Long Term' },
-];
-export const STREAM_LABEL: Record<string, string> = { PCMB: 'Physics, Chemistry, Maths, Biology', PCMC: 'Physics, Chemistry, Maths, Computer Science' };
 export const getStandards = (): StandardDef[] => {
+  if (true) return [];
   if (stdCache) return stdCache;
-  stdCache = STD_INFO.map((p) => {
-    const secs = store.sections.filter((x) => x.std === p.id).map((x) => ({ ...x, count: store.students.filter((st) => st.sectionId === x.id).length }));
-    const streams: StreamDef[] = [];
-    secs.forEach((sec) => {
-      let st = streams.find((x) => x.stream === sec.stream);
-      if (!st) { st = { stream: sec.stream, label: STREAM_LABEL[sec.stream] || sec.stream, subjects: sec.subjects, batches: [] }; streams.push(st); }
-      let b = st.batches.find((x) => x.name === sec.batch);
-      if (!b) { b = { name: sec.batch, sections: [] }; st.batches.push(b); }
-      b.sections.push(sec);
-    });
-    return { ...p, streams };
-  });
+  const teachers = getStaff().filter((s) => s.role !== 'Non-Teaching' && s.subject !== 'Administration');
+  let n = 0;
+  stdCache = plan.map((p) => ({
+    id: p.id, label: p.label, full: p.full,
+    streams: p.streams.map((st) => {
+      const subjects = st.stream === 'PCMB' ? PCMB : PCMC;
+      return {
+        stream: st.stream, label: st.label, subjects,
+        batches: st.batches.map((b) => ({
+          name: b.name,
+          sections: b.secs.map(([code, count]) => {
+            const ct = teachers[(n++ * 3 + 1) % teachers.length];
+            return {
+              id: `${p.id}-${st.stream}-${code}`, std: p.id, stream: st.stream, batch: b.name, code,
+              title: `${p.label} - ${st.stream} - ${code}`, subjects, classTeacherId: ct.id, count,
+            } as SectionDef;
+          }),
+        })),
+      } as StreamDef;
+    }),
+  }));
   return stdCache;
-};
-export interface NewSection { std: string; stream: string; batch: string; code: string; classTeacherId?: string }
-export const addSection = (n: NewSection): SectionDef | string => {
-  const code = n.code.trim().toUpperCase(); const batch = n.batch.trim();
-  if (!code || !batch) return 'Enter a batch and a section name.';
-  const id = `${n.std}-${n.stream}-${code}`;
-  if (store.sections.some((x) => x.id === id)) return `Section ${code} already exists in ${n.std} - ${n.stream}.`;
-  const label = STD_INFO.find((x) => x.id === n.std)?.label || n.std;
-  const sec: SectionDef = { id, std: n.std, stream: n.stream, batch, code, title: `${label} - ${n.stream} - ${code}`, subjects: n.stream === 'PCMB' ? PCMB : PCMC, classTeacherId: n.classTeacherId || '', count: 0 };
-  store.sections.push(sec); persist(); return sec;
 };
 export const allSections = (): SectionDef[] => getStandards().flatMap((s) => s.streams.flatMap((st) => st.batches.flatMap((b) => b.sections)));
 export const sectionById = (id: string) => allSections().find((s) => s.id === id) || null;
-export const staffById = (id: string): Staff => getStaff().find((s) => s.id === id) || UNASSIGNED;
+export const staffById = (id: string) => getStaff().find((s) => s.id === id) || null;
 export const standardTotals = (std: StandardDef) => {
   const secs = std.streams.flatMap((st) => st.batches.flatMap((b) => b.sections));
   return { classes: secs.length, students: secs.reduce((a, s) => a + s.count, 0) };
@@ -153,18 +183,54 @@ const SSLC = ['ICSE', 'CBSE', 'State', 'State', 'CBSE'];
 const OCC = ['Farmer', 'Business', 'Government Employee', 'Teacher', 'Engineer', 'Doctor', 'Driver', 'Shopkeeper', 'Bank Employee'];
 export const WARDENS = [{ name: 'Mr. Basavaraj K', phone: '9448012345' }, { name: 'Mrs. Shobha R', phone: '9886023456' }, { name: 'Mr. Manjunath G', phone: '9845034567' }];
 
-export const getStudents = (sectionId: string): Student[] => store.students.filter((x) => x.sectionId === sectionId).sort((a, b) => a.no - b.no);
-export interface NewStudent { sectionId: string; name: string; roll: string; gender: 'Male' | 'Female'; dob: string; blood: string; sslc: string; fatherName: string; fatherOccupation: string; phone: string; boarder: boolean }
-export const addStudent = (n: NewStudent): Student => {
-  const mine = store.students.filter((x) => x.sectionId === n.sectionId);
-  const no = (mine.reduce((m, x) => Math.max(m, x.no), 0)) + 1;
-  const d = (name: string): DocItem => ({ name, status: 'Missing', size: '-', updated: '-' });
-  const st: Student = {
-    id: `${n.sectionId}-${no}`, sectionId: n.sectionId, no, name: n.name, roll: n.roll || String(no), gender: n.gender, sslc: n.sslc, hostel: null, warden: null,
-    fatherName: n.fatherName, fatherOccupation: n.fatherOccupation, phone: n.phone, dob: n.dob, blood: n.blood, active: true, boarder: n.boarder, deact: null, ability: 0.5,
-    docs: [d('SSLC Marks Card'), d('Aadhaar Card'), d('Transfer Certificate'), d('Caste / Income Certificate'), d('Passport Photo'), d('Hostel Agreement')],
-  };
-  store.students.push(st); persist(); return st;
+const studentCache = new Map<string, Student[]>();
+let allBuilt = false;
+export const getStudents = (sectionId: string): Student[] => {
+  if (!allBuilt) {
+    allBuilt = true;
+    allSections().forEach((sec) => genSection(sec.id));
+    allocateHostel();
+  }
+  return studentCache.get(sectionId) || [];
+};
+const genSection = (sectionId: string): Student[] => {
+  const hit = studentCache.get(sectionId); if (hit) return hit;
+  const sec = sectionById(sectionId); if (!sec) return [];
+  const r = rng('students-' + sectionId);
+  const base = 440000 + (hash(sectionId) % 40) * 1000;
+  const list: Student[] = [];
+  for (let i = 0; i < sec.count; i++) {
+    const female = r() > 0.45;
+    const name = `${pick(r, female ? FIRST_F : FIRST_M)} ${pick(r, LAST)}`;
+    const hosteler = r() > 0.3;
+    const wd = pick(r, WARDENS);
+    const d = (n: string, ok: number): DocItem => {
+      const x = r(); return { name: n, status: x < ok ? 'Verified' : x < ok + 0.12 ? 'Pending' : 'Missing', size: `${120 + Math.floor(r() * 900)} KB`, updated: `2026-0${1 + Math.floor(r() * 9)}-${10 + Math.floor(r() * 18)}` };
+    };
+    list.push({
+      id: `${sectionId}-${i + 1}`, sectionId, no: i + 1, name, roll: String(base + Math.floor(r() * 900) + i * 7), gender: female ? 'Female' : 'Male',
+      sslc: pick(r, SSLC),
+      hostel: null, boarder: hosteler,
+      warden: null,
+      fatherName: `${pick(r, FIRST_M)} ${pick(r, LAST)}`, fatherOccupation: pick(r, OCC), phone: `9${Math.floor(r() * 900000000 + 100000000)}`,
+      dob: `200${7 + Math.floor(r() * 2)}-${String(1 + Math.floor(r() * 12)).padStart(2, '0')}-${String(1 + Math.floor(r() * 28)).padStart(2, '0')}`,
+      blood: pick(r, ['A+', 'B+', 'O+', 'AB+', 'O-', 'B-']), active: true, deact: null,
+      ability: 0.45 + r() * 0.5,
+      docs: [d('SSLC Marks Card', 0.85), d('Aadhaar Card', 0.8), d('Transfer Certificate', 0.7), d('Caste / Income Certificate', 0.6), d('Passport Photo', 0.9), d('Hostel Agreement', hosteler ? 0.75 : 0.2)],
+    });
+  }
+  // a few students per section are deactivated, each with a recorded reason
+  const REASONS = ['College Discontinued (admission cancelled, confirmed by principal)', 'College Discontinued (due to health issues, TC taken)', 'Shifted to another college (TC issued)', 'College Discontinued (fees not cleared, parent request)', 'Joined a state-level sports academy'];
+  const STAFF_BY = ['Sai Babu', 'Mrs. Shobha R', 'Mr. Manjunath G'];
+  const dr = rng('deact-' + sectionId); const nDeact = 2 + Math.floor(dr() * 3);
+  for (let k = 0; k < nDeact; k++) {
+    const st = list[list.length - 1 - k * 5];
+    const dt = new Date(2026, 5 + Math.floor(dr() * 4), 1 + Math.floor(dr() * 27), 10 + Math.floor(dr() * 7), Math.floor(dr() * 60));
+    st.active = false;
+    st.deact = { reason: pick(dr, REASONS), staff: pick(dr, STAFF_BY), date: dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' - ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) };
+  }
+  studentCache.set(sectionId, list);
+  return list;
 };
 export const findStudent = (id: string): Student | null => {
   const sid = id.slice(0, id.lastIndexOf('-'));
@@ -204,8 +270,7 @@ const PU1_TESTS: [string, string][] = [['1st PU Syllabus Test 1', '2026-07-11'],
 const MOCK_DATES: Record<ExamFamily, [string, string]> = { NEET: ['2026-09-26', '2026-10-31'], JEE: ['2026-10-03', '2026-11-07'], KCET: ['2026-10-10', '2026-11-14'] };
 const testCache = new Map<string, TestDef[]>();
 // Everyone writes the regular tests of their own class and the NEET, JEE and KCET mock tests. 2nd PU and LT students also write 1st PU syllabus tests.
-export const testsFor = (_sec: SectionDef): TestDef[] => [];
-export const _unusedTestsFor = (sec: SectionDef): TestDef[] => {
+export const testsFor = (sec: SectionDef): TestDef[] => {
   const hit = testCache.get(sec.id); if (hit) return hit;
   const own = sec.std === '11' ? '1st PU syllabus' : sec.std === '12' ? '2nd PU syllabus' : 'LT syllabus';
   const list: TestDef[] = TESTS.map(([n, k, d]) => [n, k, d, own]);
@@ -223,7 +288,6 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
   const sec = sectionById(sectionId)!; const studs = getStudents(sectionId);
   const map = new Map<string, TestResult[]>();
   studs.forEach((st) => {
-    if (!sec || !testsFor(sec).length) { map.set(st.id, []); return; }
     const rows: TestResult[] = testsFor(sec).map(([name, kind, date, group], ti) => {
       const trend = 1 + (ti - 6) * 0.008;
       // The same draws give the totals now and the question-by-question list later, so the long
@@ -263,7 +327,7 @@ export const sectionResults = (sectionId: string): Map<string, TestResult[]> => 
     map.set(st.id, rows);
   });
   testsFor(sec).forEach((_, ti) => {
-    const order = studs.map((s) => ({ id: s.id, m: map.get(s.id)![ti]?.marks ?? 0 })).sort((a, b) => b.m - a.m);
+    const order = studs.map((s) => ({ id: s.id, m: map.get(s.id)![ti].marks })).sort((a, b) => b.m - a.m);
     order.forEach((o, idx) => { const t = map.get(o.id)![ti]; t.rank = idx + 1; t.percentile = Math.round(((studs.length - idx - 1) / Math.max(1, studs.length - 1)) * 1000) / 10; });
   });
   resCache.set(sectionId, map);
@@ -274,8 +338,8 @@ export interface Standing { st: Student; avg: number; tests: number; absents: nu
 export const leaderboard = (sectionId: string): Standing[] => {
   const res = sectionResults(sectionId);
   const rows = getStudents(sectionId).map((st) => {
-    const t = res.get(st.id) || []; const avg = t.length ? Math.round(t.reduce((a, x) => a + x.percent, 0) / t.length) : 0;
-    return { st, avg, tests: t.length, absents: 0, rank: 0 };
+    const t = res.get(st.id)!; const avg = Math.round(t.reduce((a, x) => a + x.percent, 0) / t.length);
+    return { st, avg, tests: t.length, absents: hash(st.id + 'abs') % 6, rank: 0 };
   }).sort((a, b) => b.avg - a.avg);
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
@@ -284,9 +348,9 @@ export const sectionTestSummary = (sectionId: string) => {
   const res = sectionResults(sectionId);
   return testsFor(sectionById(sectionId)!).map(([name], ti) => {
     const all = Array.from(res.values()).map((v) => v[ti]);
-    const avg = all.length ? Math.round(all.reduce((a, t) => a + t.percent, 0) / all.length) : 0;
+    const avg = Math.round(all.reduce((a, t) => a + t.percent, 0) / all.length);
     const pass = all.filter((t) => t.percent >= 35).length;
-    return { name, avg, appeared: all.length, pass, top: all.length ? Math.max(...all.map((t) => t.percent)) : 0 };
+    return { name, avg, appeared: all.length, pass, top: Math.max(...all.map((t) => t.percent)) };
   });
 };
 export interface ChapterRow { chapter: string; correct: number; wrong: number; skipped: number; total: number; accuracy: number; percent: number; tests: number; avgSecs: number; secs: number }
@@ -323,11 +387,13 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 export const dayName = (d: Date) => DAYS[d.getDay()];
 export const fmtDate = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 export const sectionAttendance = (sectionId: string, days = 14) => {
-  const rows: { sl: number; date: Date; day: string; pct: number; present: number; absent: number; leave: number }[] = [];
+  const sec = sectionById(sectionId)!; const rows: { sl: number; date: Date; day: string; pct: number; present: number; absent: number; leave: number }[] = [];
   const d = new Date(); let sl = 1;
   while (rows.length < days) {
     if (d.getDay() !== 0) {
-      rows.push({ sl: sl++, date: new Date(d), day: dayName(d), pct: 0, present: 0, absent: 0, leave: 0 });
+      const r = rng(`att-${sectionId}-${iso(d)}`);
+      const leave = Math.floor(r() * 3); const absent = Math.floor(r() * 4); const present = sec.count - leave - absent;
+      rows.push({ sl: sl++, date: new Date(d), day: dayName(d), pct: pct(present, sec.count), present, absent, leave });
     }
     d.setDate(d.getDate() - 1);
   }
@@ -336,8 +402,9 @@ export const sectionAttendance = (sectionId: string, days = 14) => {
 
 // ---------- staff attendance ----------
 export const staffStatus = (id: string, d: Date): Status => {
-  void id; void d;
-  return 'H'; // no attendance has been recorded yet
+  if (d.getDay() === 0) return 'H';
+  const x = rng(`sa-${id}-${iso(d)}`)();
+  return x < 0.91 ? 'P' : x < 0.95 ? 'L' : 'A';
 };
 export type Period = 'day' | 'week' | 'month' | 'year';
 export interface Bucket { label: string; present: number; absent: number; leave: number; total: number }
@@ -376,7 +443,7 @@ export const staffPeriodStats = (s: Staff, period: Period) => {
   periodRange(period).forEach((d) => { const st = staffStatus(s.id, d); if (st === 'P') p++; else if (st === 'A') a++; else if (st === 'L') l++; });
   return { present: p, absent: a, leave: l, percent: pct(p, p + a + l) };
 };
-export const checkIn = (_id: string) => '-';
+export const checkIn = (id: string) => { const r = rng('ci-' + id + iso(new Date())); const m = 15 + Math.floor(r() * 40); return `08:${String(m).padStart(2, '0')} AM`; };
 
 // ---------- timetable ----------
 export interface Slot { key: string; label: string; start: string; end: string; kind: 'class' | 'break' }
@@ -394,11 +461,33 @@ export const SLOTS: Slot[] = [
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export interface Cell { subject: SubjectName; staffId: string; room: string }
 let ttCache: Map<string, Cell[][]> | null = null; // sectionId -> [day][classPeriod]
-// No timetable exists until the college builds one; every period is an empty cell.
 export const getTimetables = () => {
   if (ttCache) return ttCache;
   ttCache = new Map();
-  allSections().forEach((sec) => ttCache!.set(sec.id, WEEKDAYS.map(() => Array.from({ length: 7 }, () => ({ subject: '' as SubjectName, staffId: '', room: '' })))));
+  const busy = new Set<string>();
+  const load = new Map<string, number>();
+  const secs = allSections();
+  secs.forEach((sec, si) => {
+    const pool: SubjectName[] = [...sec.subjects, 'English', sec.std === 'LT' ? 'Physics' : (si % 2 ? 'Kannada' : 'Hindi')];
+    const grid: Cell[][] = [];
+    WEEKDAYS.forEach((_, d) => {
+      const row: Cell[] = [];
+      for (let p = 0; p < 7; p++) {
+        let subject = pool[(p + d * 2 + si) % pool.length];
+        let teacher: Staff | undefined;
+        for (const sub of [pool[(p + d * 2 + si) % pool.length], ...pool]) {
+          const t = getStaff().filter((s) => s.subject === sub && s.role !== 'Non-Teaching');
+          const free = t.filter((x) => !busy.has(`${x.id}|${d}|${p}`)).sort((a, b) => (load.get(a.id) || 0) - (load.get(b.id) || 0))[0];
+          if (free) { teacher = free; subject = sub; break; }
+        }
+        const t = teacher || getStaff().find((s) => s.role === 'Teacher')!;
+        busy.add(`${t.id}|${d}|${p}`); load.set(t.id, (load.get(t.id) || 0) + 1);
+        row.push({ subject, staffId: t.id, room: `Room ${100 + (si * 7 + p) % 30}` });
+      }
+      grid.push(row);
+    });
+    ttCache!.set(sec.id, grid);
+  });
   return ttCache;
 };
 export const classSlots = SLOTS.filter((s) => s.kind === 'class');
@@ -419,7 +508,7 @@ const DEFAULT_BLOCKS: BlockDef[] = [
 const BLOCKS_KEY = 'mt-hostel-blocks';
 const savedBlocks = (): BlockDef[] | null => { try { const v = localStorage.getItem(BLOCKS_KEY); return v ? (JSON.parse(v) as BlockDef[]) : null; } catch { return null; } };
 export const hasSavedBlocks = () => savedBlocks() !== null;
-export const BLOCKS: BlockDef[] = savedBlocks() ?? [];
+export const BLOCKS: BlockDef[] = savedBlocks() ?? DEFAULT_BLOCKS;
 export const setBlocks = (list: BlockDef[]) => {
   BLOCKS.splice(0, BLOCKS.length, ...list);
   try { localStorage.setItem(BLOCKS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
@@ -436,7 +525,7 @@ export const bedName = (share: number, i: number) => (share === 1 ? 'Single Cot'
 export const blockCapacity = (b: BlockDef) => b.floors.reduce((a, f) => a + f.rooms * f.share, 0);
 
 const allocateHostel = () => {
-  const all = store.students;
+  const all = allSections().flatMap((x) => studentCache.get(x.id) || []);
   all.forEach((st) => { st.hostel = null; st.warden = null; });
   (['Male', 'Female'] as const).forEach((g) => {
     const queue = all.filter((st) => st.boarder && st.active && st.gender === g);
@@ -462,8 +551,9 @@ export const studentAvg = (() => {
 
 // ---------- student daily attendance ----------
 export const studentDayStatus = (id: string, d: Date): Status => {
-  void id; void d;
-  return 'H'; // no attendance has been recorded yet
+  if (d.getDay() === 0) return 'H';
+  const x = rng(`sd-${id}-${iso(d)}`)();
+  return x < 0.9 ? 'P' : x < 0.94 ? 'L' : 'A';
 };
 export const studentMonthPct = (id: string) => {
   let p = 0, n = 0; const d = new Date();

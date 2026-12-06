@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { AddButton, AddStudentModal } from './AddForms';
+import React, { useEffect } from 'react';
 import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
 import { Settings2 } from 'lucide-react';
-import { useStoreVersion, allSections, findStudent, getStandards, sectionById, staffById, standardTotals } from './sampleData';
+import { allSections, findStudent, getStandards, sectionById, staffById, standardTotals } from './sampleData';
 import { Avatar, Card, PageHead, PickCard, StandardIcon } from './ui';
 import { MyClassGroups } from './ClassPicker';
 import { StudentGrid, StudentProfile } from './StudentViews';
@@ -15,8 +14,6 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
   const [via, setVia] = usePS<boolean>('students', 'via', false, open ? true : undefined);
   useEffect(() => { if (open) doneOpen('student'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const backFromStudent = (id: string) => { if (via && hasReturn()) { setVia(false); returnBack(); } else setNav({ v: 'sec', sec: findStudent(id)!.sectionId }); };
-  useStoreVersion();
-  const [addStu, setAddStu] = useState<string | null>(null);
   const standards = getStandards();
   const manage = onManage ? (
     <button onClick={onManage} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold text-slate-700 hover:text-[#a3161b]"><Settings2 className="w-3.5 h-3.5" /> Manage records</button>
@@ -35,8 +32,7 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
     const total = standards.reduce((a, s) => a + standardTotals(s).students, 0);
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        <PageHead title="Students" sub={`SIR MV PU College · ${total} students across ${allSections().length} sections`} onBack={onExit} right={<span className="inline-flex gap-2">{manage}<AddButton label="Add student" onClick={() => setAddStu('')} /></span>} />
-        {addStu !== null && <AddStudentModal onClose={() => setAddStu(null)} />}
+        <PageHead title="Students" sub={`SIR MV PU College · ${total} students across ${allSections().length} sections`} onBack={onExit} right={manage} />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {standards.map((s) => {
             const t = standardTotals(s);
@@ -55,9 +51,8 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
         <PageHead title={std.full} sub={`${t.classes} Classes · ${t.students} Students`} onBack={() => setNav({ v: 'home' })}
           crumbs={[{ label: 'Students', onClick: () => setNav({ v: 'home' }) }, { label: std.label }]} />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {secs.length === 0 && <Card><p className="text-sm text-slate-600">No classes in {std.label} yet. Add a class first (Classes → Add class), then add students to it.</p></Card>}
           {secs.map((s) => {
-            const ct = staffById(s.classTeacherId);
+            const ct = staffById(s.classTeacherId)!;
             return (
               <button key={s.id} onClick={() => setNav({ v: 'sec', sec: s.id })} className="mt-tile mt-tile-card text-left rounded-2xl bg-white p-4">
                 <p className="text-sm font-bold text-slate-900 font-heading">{s.title}</p>
@@ -83,12 +78,11 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
       <div className="space-y-6 max-w-7xl mx-auto">
         <PageHead title={sec.title} sub={`${sec.count} students · ${sec.batch}`} onBack={() => setNav({ v: 'std', std: sec.std })}
           crumbs={[{ label: 'Students', onClick: () => setNav({ v: 'home' }) }, { label: std.label, onClick: () => setNav({ v: 'std', std: sec.std }) }, { label: sec.title }]}
-          right={<span className="inline-flex gap-2"><AddButton label="Add student" onClick={() => setAddStu(sec.id)} />
+          right={
             <select value={sec.id} onChange={(e) => setNav({ v: 'sec', sec: e.target.value })} className="px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-xs font-semibold">
               {siblings.map((s) => <option key={s.id} value={s.id}>{s.title}</option>)}
-            </select></span>
+            </select>
           } />
-        {addStu && <AddStudentModal sectionId={addStu} onClose={() => setAddStu(null)} />}
         <StudentGrid sectionId={sec.id} onOpen={(id) => setNav({ v: 'stu', id })} />
       </div>
     );
@@ -102,7 +96,7 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
       <PageHead title={student.name} sub={`${sec.title} · Roll ${student.roll}`} onBack={() => backFromStudent(student.id)}
         crumbs={[{ label: 'Students', onClick: () => setNav({ v: 'home' }) }, { label: std.label, onClick: () => setNav({ v: 'std', std: sec.std }) }, { label: sec.title, onClick: () => setNav({ v: 'sec', sec: sec.id }) }, { label: student.name }]} />
       <StudentProfile student={student} />
-      
+      <Card><p className="text-[11px] text-slate-500">Screens use sample data until the database is connected.</p></Card>
     </div>
   );
 };

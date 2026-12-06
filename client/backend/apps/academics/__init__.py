@@ -1,1 +1,0 @@
-"""Academics domain app."""

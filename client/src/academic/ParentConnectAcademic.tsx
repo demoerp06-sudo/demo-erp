@@ -279,7 +279,7 @@ const AdminView: React.FC<{ onExit: () => void }> = ({ onExit }) => {
   const [err, setErr] = useState('');
 
   const loadRegister = useCallback(() => { pcApi.register().then((r) => { setStudents(r); setErr(''); }).catch((e) => setErr(e.message)); }, []);
-  const loadLive = useCallback(() => { pcApi.live().then((r) => setLive(r.live || [])).catch(() => {}); }, []);
+  const loadLive = useCallback(() => { pcApi.live().then((r) => setLive(r.live)).catch(() => {}); }, []);
   useEffect(() => { loadRegister(); loadLive(); const t = setInterval(() => { loadLive(); loadRegister(); }, 8000); return () => clearInterval(t); }, [loadRegister, loadLive]);
 
   const shown = useMemo(() => (students || []).filter((s) => (level === 'ALL' || s.level === level) && (!q || `${s.name} ${s.registerNumber} ${s.tab}`.toLowerCase().includes(q.toLowerCase()))), [students, level, q]);

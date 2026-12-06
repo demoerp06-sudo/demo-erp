@@ -1,6 +1,6 @@
 import { accountStaff } from '../academic/sampleData';
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { apiFetch, setCsrfToken } from '../services/api';
+import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from '../services/api';
 
 export type UserRole =
   | 'ADMIN'
@@ -46,17 +46,16 @@ export interface Branch {
   principal_name: string;
 }
 
-// Placeholder shown only until the real branch list loads (or while no branch has been added yet).
 const DEFAULT_BRANCHES: Branch[] = [
   {
-    id: 'branch-default',
-    name: 'Your College',
-    code: 'COLLEGE',
-    city: '',
-    address: '',
-    phone: '',
-    email: '',
-    principal_name: ''
+    id: 'branch-smg',
+    name: 'SIR MV PU College - Shivamogga',
+    code: 'SIRMV-SMG',
+    city: 'Shivamogga',
+    address: 'Jail Road, Tilak Nagar, Shivamogga, Karnataka 577201',
+    phone: '08182-278901',
+    email: 'info.smg@sirmv.edu.in',
+    principal_name: 'College Principal'
   }
 ];
 
@@ -75,7 +74,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // a user remembered from the last visit shows the workspace straight away; the server check runs in the background
-  const cached = (() => { try { return JSON.parse(localStorage.getItem('mt-last-user') || 'null') as User | null; } catch { return null; } })();
+  const cached = (() => { try { return getAuthToken() ? (JSON.parse(localStorage.getItem('mt-last-user') || 'null') as User | null) : null; } catch { return null; } })();
   const [user, setUser] = useState<User | null>(cached);
   const [branches, setBranches] = useState<Branch[]>(DEFAULT_BRANCHES);
   const [currentBranch, setCurrentBranch] = useState<Branch | null>(DEFAULT_BRANCHES[0]);
@@ -87,11 +86,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       try {
         const res = await apiFetch<{ branches: Branch[] }>('/branches');
         if (res?.branches && res.branches.length > 0) {
-          // Keep the FULL branch list: the effect below needs it to find the logged-in user's own branch_id.
+          // Keep the FULL branch list here — the effect below (lines ~122)
+          // needs it to find the logged-in user's own branch_id. Narrowing
+          // this to a single hard-coded branch (as it did before) meant
+          // that lookup could never match a non-Shivamogga user, so every
+          // admin/teacher/HOD ended up viewing Shivamogga's data (1 student)
+          // regardless of which branch they actually belonged to.
+          const fallback = res.branches.find((b) => b.code === 'SMG-02' || b.city === 'Shivamogga') || res.branches[0];
           setBranches(res.branches);
-          setCurrentBranch(res.branches[0]);
+          setCurrentBranch(fallback);
         }
-      } catch {
+      } catch (err) {
+        // Fallback
         setBranches(DEFAULT_BRANCHES);
         setCurrentBranch(DEFAULT_BRANCHES[0]);
       }
@@ -99,15 +105,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadBranches();
   }, []);
 
-  // Ask the server who is signed in (the session lives in an httpOnly cookie)
+  // Check initial user from token
   useEffect(() => {
     async function checkAuth() {
+      const token = getAuthToken();
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
-        const res = await apiFetch<{ user: User; csrfToken?: string }>('/auth/me');
-        setUser(res?.user || null);
-        setCsrfToken(res?.csrfToken);
-      } catch {
-        setUser(null);
+        const res = await apiFetch<{ user: User }>('/auth/me');
+        if (res?.user) {
+          setUser(res.user);
+        }
+      } catch (err) {
+        // a demo sign-in (backend asleep) keeps its user so a refresh stays signed in
+        let demo: User | null = null;
+        try { demo = token === 'sirmv_demo_token_shivamogga' ? (JSON.parse(localStorage.getItem('mt-demo-user') || 'null') as User | null) : null; } catch { /* ignore */ }
+        if (demo) setUser(demo);
+        else { removeAuthToken(); setUser(null); }
       } finally {
         setIsLoading(false);
       }
@@ -126,15 +143,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [user, branches]);
 
-  const login = async (identifier: string, password: string = '', silent = false) => {
+  const login = async (identifier: string, password: string = '123456', silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const res = await apiFetch<{ user: User; csrfToken?: string }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: identifier, username: identifier, password })
-      });
-      setCsrfToken(res.csrfToken);
+      // demo accounts use "123456" on the sign-in page but "Demo@12345" on the server: try both, so the
+      // person gets a real session (calls, notifications, saved data) instead of the offline demo one
+      let res: { token: string; user: User } | null = null;
+      let lastErr: unknown = null;
+      for (const pw of password === '123456' ? ['123456', 'Demo@12345'] : [password]) {
+        try {
+          res = await apiFetch<{ token: string; user: User }>('/auth/login', { method: 'POST', body: JSON.stringify({ email: identifier, username: identifier, password: pw }) });
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (!res) throw lastErr;
+      setAuthToken(res.token);
       setUser(res.user);
+      try { localStorage.removeItem('mt-demo-user'); } catch { /* ignore */ }
     } catch (err) {
       console.error('Login error', err);
       throw err;
@@ -144,21 +169,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    apiFetch('/auth/logout', { method: 'POST' }).catch(() => undefined);
-    try { localStorage.removeItem('mt-last-user'); } catch { /* ignore */ }
+    removeAuthToken();
     setUser(null);
   };
 
   const switchBranch = (branchId: string) => {
-    const b = branches.find((item) => item.id === branchId) || branches[0] || DEFAULT_BRANCHES[0];
+    const b = branches.find((item) => item.id === branchId) || DEFAULT_BRANCHES[0];
     if (b && user) {
       setCurrentBranch(b);
       setUser({ ...user, branch_id: b.id, branch_name: b.name, branch_code: b.code, branch_city: b.city });
     }
   };
 
-  const quickSwitchUser = async (_identifier: string) => {
-    throw new Error('Quick switch is disabled. Sign in with your own account.');
+  const quickSwitchUser = async (identifier: string) => {
+    await login(identifier, '123456', true); // no loading screen: the portal changes in place
   };
 
   return (

@@ -15,7 +15,7 @@ function siteMeta(env: Record<string, string>): Plugin {
       const org: Record<string, unknown> = {
         '@context': 'https://schema.org',
         '@type': 'EducationalOrganization',
-        name: 'SIR MV PU College',
+        name: 'Demo ERP',
         url: site,
         logo: `${site}/icons/icon-512.png`
       };
@@ -51,9 +51,9 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       devOptions: { enabled: false },
       manifest: {
-        name: 'SIR MV PU College - Campus ERP',
-        short_name: 'SIRMV ERP',
-        description: 'Attendance, timetable, exams, hostel outpass and parent voice calls for SIR MV PU College.',
+        name: 'Demo ERP - Campus ERP',
+        short_name: 'Demo ERP',
+        description: 'Attendance, timetable, exams, hostel outpass and parent voice calls for Demo ERP.',
         id: '/',
         start_url: '/',
         scope: '/',
@@ -92,10 +92,6 @@ export default defineConfig(({ mode }) => ({
     port: 3000,
     proxy: {
       '/api': {
-        target: process.env.VITE_DEV_API_PROXY || 'http://127.0.0.1:8000',
-        changeOrigin: true
-      },
-      '/uploads': {
         target: process.env.VITE_DEV_API_PROXY || 'http://127.0.0.1:8000',
         changeOrigin: true
       }

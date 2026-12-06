@@ -9,7 +9,6 @@ const KEY = 'mt-reports-custom';
 const fmtD = (d: Date) => `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()} ${d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
 
 const seedReports = (): Report[] => {
-  if (Math.random() >= 0) return [];
   const s = allSections(); const staff = getStaff().filter((x) => x.role !== 'Non-Teaching');
   const by = (i: number) => staff[(i * 5 + 2) % staff.length].name.replace(/^(Mr|Mrs)\.\s/, '');
   const ids = (std: string) => s.filter((x) => x.std === std && x.stream === 'PCMB').map((x) => x.id);
@@ -38,7 +37,6 @@ export const ReportsAcademic: React.FC<{ onExit: () => void }> = ({ onExit }) =>
         right={!open ? <button onClick={() => setModal({})} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold"><Plus className="w-3.5 h-3.5" />New</button> : undefined} />
       {open ? <ReportTable report={open} onEdit={() => setModal({ edit: open })} /> : (
         <div className="space-y-3">
-          {reports.length === 0 && <div className="rounded-2xl bg-white p-6 text-sm text-slate-600">No reports yet. Use <b>New report</b> to create one once tests have been taken.</div>}
           {reports.map((r, i) => (
             <button key={r.id} onClick={() => setOpenId(r.id)} className="mt-tile-card w-full text-left rounded-2xl bg-white p-4 sm:p-5 hover:shadow-md transition">
               <p className="text-base font-semibold text-slate-800">{i + 1}. {r.name}</p>

@@ -1,1 +1,0 @@
-"""Campus operations domain app."""
