@@ -47,7 +47,7 @@ const BrandingCard: React.FC = () => {
     setBusy(false);
   };
   const onSave = () => run(async () => { await save({ ...form, ...(logo !== null ? { logo } : {}) }); setLogo(null); }, 'Saved. The new name and logo now show everywhere.');
-  const onReset = () => run(async () => { await reset(); setForm({ collegeName: 'Demo ERP', tagline: 'Campus ERP', campusName: 'Demo ERP Campus' }); setLogo(null); }, 'Back to the original name and logo.');
+  const onReset = () => run(async () => { await reset(); setForm({ collegeName: 'SIR MV PU College', tagline: 'Campus ERP', campusName: 'SIRMV Campus' }); setLogo(null); }, 'Back to the original name and logo.');
 
   return (
     <div className={`${cardCls} p-6 space-y-4`}>

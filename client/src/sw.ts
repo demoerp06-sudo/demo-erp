@@ -23,7 +23,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || !/^\/(portraits\/|logo-sm\.png|logo\.png)/.test(url.pathname)) return;
   event.respondWith(
-    caches.open('demo-erp-images-v1').then((c) =>
+    caches.open('sirmv-images-v1').then((c) =>
       c.match(req).then((hit) => hit || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }))
     )
   );
@@ -38,7 +38,7 @@ self.addEventListener('fetch', (event: FetchEvent) => {
   const libs = url.hostname === 'cdnjs.cloudflare.com' || url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
   if (!mine && !libs) return;
   event.respondWith(
-    caches.open('demo-erp-paper-studio-v1').then((c) =>
+    caches.open('sirmv-paper-studio-v1').then((c) =>
       c.match(req).then((hit) => {
         const net = fetch(req).then((res) => { if (res.ok || res.type === 'opaque') c.put(req, res.clone()); return res; }).catch(() => hit as Response);
         return hit || net;
@@ -70,7 +70,7 @@ interface PushPayload {
 }
 
 self.addEventListener('push', (event: PushEvent) => {
-  let payload: PushPayload = { title: 'Demo ERP', body: 'You have a new notification.' };
+  let payload: PushPayload = { title: 'SIR MV PU College', body: 'You have a new notification.' };
   try {
     if (event.data) payload = event.data.json();
   } catch {

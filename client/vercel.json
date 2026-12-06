@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm --prefix client install --include=dev",
+  "buildCommand": "npm --prefix client run build",
+  "outputDirectory": "client/dist",
   "rewrites": [
     {
       "source": "/((?!assets/|icons/|portraits/|paper-studio/|sw\\.js|manifest\\.webmanifest|favicon\\.ico|sitemap\\.xml|og-image\\.png).*)",

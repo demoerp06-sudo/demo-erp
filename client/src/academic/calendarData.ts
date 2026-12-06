@@ -53,4 +53,4 @@ const rows: [string, string | undefined, string, CalType, string][] = [
   ['2027-05-15', undefined, 'Admissions open for 2027-28', 'EVENT', 'Applications for 1st PUC and long-term batches'],
 ];
 
-export const baseCalendar = (): CalEvent[] => rows.map(([d, end, title, type, description], i) => ({ id: `std-${i}`, event_date: d, end_date: end, title, event_type: type, description, builtin: true }));
+export const baseCalendar = (): CalEvent[] => ([] as typeof rows).map(([d, end, title, type, description], i) => ({ id: `std-${i}`, event_date: d, end_date: end, title, event_type: type, description, builtin: true }));

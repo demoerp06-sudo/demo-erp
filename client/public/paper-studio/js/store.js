@@ -1,5 +1,5 @@
 // Data layer. Everything the app saves goes through these functions.
-// Connected to Demo ERP: papers and questions are saved in the shared Demo ERP database (/api/paper-studio/store).
+// Connected to SIRMV: papers and questions are saved in the shared SIRMV database (/api/paper-studio/store).
 // The rest of the app only uses this exported interface.
 //
 // Question {
