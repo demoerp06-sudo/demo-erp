@@ -33,6 +33,12 @@ if not CORS_ALLOWED_ORIGINS:
     raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS must restrict access to the frontend domain in production.")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", CORS_ALLOWED_ORIGINS)
 
+# Render sets RENDER_EXTERNAL_HOSTNAME (e.g. demo-erp-api.onrender.com) on every web service; allow it so
+# Render's own address and health checks work without listing it in DJANGO_ALLOWED_HOSTS.
+render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if render_host and render_host not in ALLOWED_HOSTS:  # noqa: F405
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, render_host]  # noqa: F405
+
 # Enforce secure cookies and Render proxy TLS headers.
 COOKIE_SECURE = True
 SESSION_COOKIE_SECURE = True
@@ -43,6 +49,7 @@ CSRF_COOKIE_SAMESITE = COOKIE_SAMESITE
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = True
+SECURE_REDIRECT_EXEMPT = [r"^api/health/?$"]  # Render's internal health check uses plain HTTP
 SECURE_HSTS_SECONDS = 31536000
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 SECURE_HSTS_PRELOAD = True

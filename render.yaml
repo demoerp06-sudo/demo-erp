@@ -24,10 +24,10 @@ envVarGroups:
         sync: false
       - key: COOKIE_DOMAIN # e.g. .example.com when app/api share a parent domain
         sync: false
-      - key: COOKIE_SAMESITE
-        value: Lax
-      - key: R2_ENABLED
-        value: "True"
+      - key: COOKIE_SAMESITE # None while the app is on *.vercel.app and the API on *.onrender.com; Lax once both share your domain
+        sync: false
+      - key: R2_ENABLED # False until the Cloudflare R2 bucket and the R2_* keys below are set, then True
+        sync: false
       - key: R2_BUCKET
         sync: false
       - key: R2_ENDPOINT
@@ -89,24 +89,8 @@ services:
       - key: REDIS_URL
         fromService: { type: keyvalue, name: demo-erp-redis, property: connectionString }
 
-  # Peak-session API for exam windows: same code, scaled out. Point Cloudflare at it (or raise
-  # minInstances) before results/seating publish days, then scale back down.
-  - type: web
-    name: demo-erp-api-peak
-    runtime: python
-    rootDir: backend
-    plan: pro
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 4 --threads 4 --timeout 60
-    healthCheckPath: /api/health
-    scaling:
-      minInstances: 2
-      maxInstances: 6
-      targetCPUPercent: 65
-    envVars:
-      - fromGroup: demo-erp-shared
-      - key: REDIS_URL
-        fromService: { type: keyvalue, name: demo-erp-redis, property: connectionString }
+  # A separate scaled-out "peak" API for exam days (plan: pro, 2-6 instances) was removed to keep costs
+  # down. Before results/seating publish days, raise demo-erp-api's plan or instance count instead.
 
   # Background jobs: SMS, Web Push, exam-publish fan-out, OMR/OCR, report-card PDFs.
   - type: worker
