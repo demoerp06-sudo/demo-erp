@@ -70,6 +70,7 @@ services:
   # Redis: sessions/cache, DRF rate limits, Celery broker + results.
   - type: keyvalue
     name: demo-erp-redis
+    region: singapore # same region as the Supabase database (ap-southeast-1)
     plan: starter
     maxmemoryPolicy: noeviction # Celery queues must never be evicted
     ipAllowList: [] # internal network only
@@ -77,6 +78,7 @@ services:
   # Regular, always-on API.
   - type: web
     name: demo-erp-api
+    region: singapore # same region as the Supabase database (ap-southeast-1)
     runtime: python
     rootDir: backend
     plan: standard
@@ -95,6 +97,7 @@ services:
   # Background jobs: SMS, Web Push, exam-publish fan-out, OMR/OCR, report-card PDFs.
   - type: worker
     name: demo-erp-celery
+    region: singapore # same region as the Supabase database (ap-southeast-1)
     runtime: python
     rootDir: backend
     plan: standard
