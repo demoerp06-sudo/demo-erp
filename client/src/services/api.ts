@@ -100,7 +100,8 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}, _
       const errorData = await response.json();
       errorMessage = errorData.error || errorData.message || errorData.detail || errorMessage;
     } catch { /* non-JSON error body */ }
-    throw new Error(errorMessage);
+    // status lets callers tell a final answer (403/409) from a failure worth retrying (5xx, timeouts).
+    throw Object.assign(new Error(errorMessage), { status: response.status });
   }
 
   return response.json();

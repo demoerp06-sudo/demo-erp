@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import json
+from datetime import date, datetime, time, timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
@@ -24,14 +25,62 @@ from apps.exams.utils import as_row, competition_rank, prefixed_id, to_number, u
 DICT_SCHEMA = {"200": serializers.DictField()}
 BOARD_EXAM_TYPE = "Board Exam"
 TEST_QUESTION_PUBLIC_FIELDS = ("id", "question_text", "option_a", "option_b", "option_c", "option_d", "marks", "sort_order")
+# Answers sent right as the countdown ends still count if they arrive within this margin.
+SUBMIT_GRACE = timedelta(minutes=2)
+
+
+def _parse_clock(value: str | None) -> time | None:
+    text = (value or "").strip().upper()
+    for fmt in ("%H:%M", "%H:%M:%S", "%I:%M %p", "%I:%M%p"):
+        try:
+            return datetime.strptime(text, fmt).time()
+        except ValueError:
+            continue
+    return None
+
+
+def online_window(test: Test) -> tuple[datetime | None, datetime | None]:
+    """When an online test opens and closes, in campus time.
+
+    It opens on ``scheduled_date`` at ``start_time`` (midnight if no start time is set) and closes
+    ``duration_minutes`` after ``start_time``; without a start time it stays open once it opens.
+    An unreadable date gives ``(None, None)``: no time limits, as before this rule existed.
+    """
+    try:
+        day = date.fromisoformat(str(test.scheduled_date).strip()[:10])
+    except ValueError:
+        return None, None
+    start = _parse_clock(test.start_time)
+    opens = timezone.make_aware(datetime.combine(day, start or time(0, 0)))
+    closes = opens + timedelta(minutes=test.duration_minutes or 0) if start else None
+    return opens, closes
+
+
+def _student_test_block(test: Test, *, submitting: bool) -> str | None:
+    """Why a student may not open (or submit) this online test right now, or None if allowed."""
+    if test.status == Test.Status.CANCELLED:
+        return "This test was cancelled."
+    opens, closes = online_window(test)
+    now = timezone.now()
+    if opens and now < opens:
+        return f"This test opens at {timezone.localtime(opens):%d %b %Y, %I:%M %p}."
+    if submitting:
+        if test.status == Test.Status.COMPLETED:
+            return "This test is closed."
+        if closes and now > closes + SUBMIT_GRACE:
+            return "Time is over: this test no longer accepts answers."
+    return None
 
 
 def _test_row(test: Test, **extra) -> dict:
+    opens, closes = online_window(test) if test.mode == Test.Mode.ONLINE else (None, None)
     return as_row(
         test,
         class_name=test.class_ref.name,
         batch_name=test.batch.name,
         subject_name=test.subject.name if test.subject_id else None,
+        opens_at=opens.isoformat() if opens else None,
+        closes_at=closes.isoformat() if closes else None,
         **extra,
     )
 
@@ -68,9 +117,20 @@ class TestListCreateView(APIView):
         hod_dept = resolve_hod_department_id(request.user)
         if hod_dept:
             qs = qs.filter(subject__department_id=hod_dept)
+        rows = list(qs.order_by("-scheduled_date"))
+        extra: dict[str, dict] = {t.id: {} for t in rows}
+        student_id = user_student_id(request.user)
+        if student_id:
+            # One query instead of one /my-submission request per test from every student's browser.
+            mine = {
+                s.test_id: as_row(s)
+                for s in TestSubmission.objects.filter(student_id=student_id, test_id__in=list(extra))
+            }
+            for test_id in extra:
+                extra[test_id]["my_submission"] = mine.get(test_id)
         tests = [
-            _test_row(t, questionCount=t.questionCount, submissionCount=t.submissionCount)
-            for t in qs.order_by("-scheduled_date")
+            _test_row(t, questionCount=t.questionCount, submissionCount=t.submissionCount, **extra[t.id])
+            for t in rows
         ]
         return Response({"tests": tests})
 
@@ -127,11 +187,16 @@ class TestDetailView(APIView):
             return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
         questions: list[dict] = []
         if test.mode == Test.Mode.ONLINE:
+            if request.user.role == "STUDENT":
+                blocked = _student_test_block(test, submitting=False)
+                if blocked:
+                    return Response({"error": blocked}, status=status.HTTP_403_FORBIDDEN)
             fields = list(TEST_QUESTION_PUBLIC_FIELDS)
             if request.user.role != "STUDENT":
                 fields.append("correct_option")
             questions = list(TestQuestion.objects.filter(test_id=test_id).order_by("sort_order").values(*fields))
-        return Response({"test": _test_row(test), "questions": questions})
+        # server_time lets the browser's countdown ignore a wrong clock on the student's device.
+        return Response({"test": _test_row(test), "questions": questions, "server_time": timezone.now().isoformat()})
 
     @extend_schema(request=serializers.DictField(), responses=DICT_SCHEMA, tags=["tests"])
     def put(self, request, test_id: str):
@@ -243,11 +308,17 @@ class TestSubmitView(APIView):
 
     @extend_schema(request=serializers.DictField(), responses=DICT_SCHEMA, tags=["tests"])
     def post(self, request, test_id: str):
+        is_student = request.user.role == "STUDENT"
+        if not is_student and not IsTeachingStaff().has_permission(request, self):
+            return Response(
+                {"error": "Only students and teaching staff can submit tests."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         own_student_id = user_student_id(request.user)
         target_student_id = request.data.get("student_id") or own_student_id
         if not target_student_id:
             return Response({"error": "student_id is required."}, status=status.HTTP_400_BAD_REQUEST)
-        if request.user.role == "STUDENT" and own_student_id != target_student_id:
+        if is_student and own_student_id != target_student_id:
             return Response(
                 {"error": "Access denied: you can only submit your own test."},
                 status=status.HTTP_403_FORBIDDEN,
@@ -257,6 +328,12 @@ class TestSubmitView(APIView):
             return Response({"error": "Test not found."}, status=status.HTTP_404_NOT_FOUND)
         if test.mode != Test.Mode.ONLINE:
             return Response({"error": "Only ONLINE tests accept digital submissions."}, status=status.HTTP_400_BAD_REQUEST)
+        if is_student:
+            blocked = _student_test_block(test, submitting=True)
+            if blocked:
+                return Response({"error": blocked}, status=status.HTTP_403_FORBIDDEN)
+            if TestSubmission.objects.filter(test_id=test_id, student_id=target_student_id).exists():
+                return Response({"error": "You have already submitted this test."}, status=status.HTTP_409_CONFLICT)
 
         answers = request.data.get("answers") or {}
         if not isinstance(answers, dict):
@@ -266,21 +343,28 @@ class TestSubmitView(APIView):
             for q in TestQuestion.objects.filter(test_id=test_id).only("id", "correct_option", "marks")
             if answers.get(q.id) == q.correct_option
         )
-        submission, _ = TestSubmission.objects.update_or_create(
-            test_id=test_id,
-            student_id=target_student_id,
-            defaults={
-                "marks_obtained": marks_obtained,
-                "answers_json": json.dumps(answers),
-                "submitted_at": timezone.now(),
-            },
-            create_defaults={
-                "id": prefixed_id("tsub"),
-                "marks_obtained": marks_obtained,
-                "answers_json": json.dumps(answers),
-                "submitted_at": timezone.now(),
-            },
-        )
+        fields = {
+            "marks_obtained": marks_obtained,
+            "answers_json": json.dumps(answers),
+            "submitted_at": timezone.now(),
+        }
+        if is_student:
+            # One attempt per student. The unique (test, student) constraint also stops a double-click race.
+            try:
+                with transaction.atomic():
+                    submission = TestSubmission.objects.create(
+                        id=prefixed_id("tsub"), test_id=test_id, student_id=target_student_id, **fields
+                    )
+            except IntegrityError:
+                return Response({"error": "You have already submitted this test."}, status=status.HTTP_409_CONFLICT)
+        else:
+            # Teaching staff may record or correct a student's answer sheet.
+            submission, _ = TestSubmission.objects.update_or_create(
+                test_id=test_id,
+                student_id=target_student_id,
+                defaults=fields,
+                create_defaults={"id": prefixed_id("tsub"), **fields},
+            )
         log_audit(request, "TEST_SUBMITTED", "test_submissions", submission.id, {
             "test_id": test_id, "student_id": target_student_id, "marksObtained": marks_obtained,
         })

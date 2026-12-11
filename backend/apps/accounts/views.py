@@ -21,6 +21,7 @@ from apps.accounts.authentication import (
     set_auth_cookies,
 )
 from apps.accounts.models import User
+from apps.accounts.throttles import LoginAccountThrottle, LoginAddressThrottle, RefreshSessionThrottle
 from apps.accounts.serializers import (
     AuthUserSerializer,
     CsrfTokenResponseSerializer,
@@ -65,7 +66,7 @@ class LoginView(APIView):
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
-    throttle_scope = "login"
+    throttle_classes = (LoginAccountThrottle, LoginAddressThrottle)
 
     @extend_schema(request=LoginRequestSerializer, responses=LoginResponseSerializer, tags=["auth"])
     def post(self, request):
@@ -131,7 +132,7 @@ class RefreshTokenView(APIView):
 
     permission_classes = (AllowAny,)
     authentication_classes = ()
-    throttle_scope = "login"
+    throttle_classes = (RefreshSessionThrottle,)
 
     @extend_schema(responses=CsrfTokenResponseSerializer, tags=["auth"])
     def post(self, request):

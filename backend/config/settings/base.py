@@ -248,11 +248,16 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
-        "login": "10/minute",
+        "login": "10/minute",  # password attempts per account (apps.accounts.throttles)
+        "login_ip": os.environ.get("LOGIN_IP_RATE", "600/minute"),  # per address: a campus shares one
+        "refresh": "60/minute",  # token refreshes per signed-in session
         "otp": "5/minute",
         "anon": "120/minute",
         "user": "1000/minute",
     },
+    # Render's load balancer appends the caller's address to X-Forwarded-For; trusting only that last
+    # entry stops clients from dodging limits with a forged header. Behind Cloudflare it is the edge address.
+    "NUM_PROXIES": int(os.environ.get("DRF_NUM_PROXIES", "1")),
     "EXCEPTION_HANDLER": "apps.common.exceptions.erp_exception_handler",
 }
 

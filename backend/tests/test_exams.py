@@ -249,3 +249,80 @@ def test_question_papers_degrade_cleanly_without_pool_db(campus, api):
         "marksPerQuestion": 4, "negativeMarks": 1,
     }, format="json")
     assert omr.data["result"]["netScore"] == 3
+
+
+def _online_test(campus, api, **fields):
+    """Create an online test with one question (answer B, 1 mark); returns (test_id, question_id)."""
+    teacher = api(campus.teachers[0].user)
+    payload = {
+        "title": "Timed", "mode": "ONLINE", "class_id": campus.klass.id, "batch_id": campus.batch.id,
+        "subject_id": campus.subject.id, "scheduled_date": "2026-12-10", "total_marks": 1, **fields,
+    }
+    res = teacher.post("/api/tests", payload, format="json")
+    assert res.status_code == 201, res.content
+    q = teacher.post(f"/api/tests/{res.data['id']}/questions", {
+        "question_text": "1+1", "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "B",
+    }, format="json").data["id"]
+    return res.data["id"], q
+
+
+def test_student_can_submit_only_once_but_teacher_can_correct(campus, api):
+    test_id, q = _online_test(campus, api)
+    student = api(campus.students[0].user)
+    assert student.post(f"/api/tests/{test_id}/submit", {"answers": {q: "A"}}, format="json").status_code == 200
+    again = student.post(f"/api/tests/{test_id}/submit", {"answers": {q: "B"}}, format="json")
+    assert again.status_code == 409
+    assert student.get(f"/api/tests/{test_id}/my-submission").data["submission"]["marks_obtained"] == 0
+
+    teacher = api(campus.teachers[0].user)
+    fix = teacher.post(f"/api/tests/{test_id}/submit", {"student_id": campus.students[0].id, "answers": {q: "B"}}, format="json")
+    assert fix.status_code == 200 and fix.data["marksObtained"] == 1
+
+
+def test_only_students_and_teaching_staff_can_submit(campus, api):
+    test_id, q = _online_test(campus, api)
+    body = {"student_id": campus.students[0].id, "answers": {q: "B"}}
+    assert api(campus.parent).post(f"/api/tests/{test_id}/submit", body, format="json").status_code == 403
+    assert api(campus.floor).post(f"/api/tests/{test_id}/submit", body, format="json").status_code == 403
+
+
+def test_online_test_time_window_is_enforced_for_students(campus, api):
+    now = timezone.localtime()
+    student = api(campus.students[0].user)
+    teacher = api(campus.teachers[0].user)
+
+    # Not started yet: questions hidden and answers refused for students; staff still see everything.
+    later = now + timedelta(hours=2)
+    future_id, q = _online_test(campus, api, scheduled_date=f"{later:%Y-%m-%d}", start_time=f"{later:%H:%M}")
+    assert student.get(f"/api/tests/{future_id}").status_code == 403
+    assert student.post(f"/api/tests/{future_id}/submit", {"answers": {q: "B"}}, format="json").status_code == 403
+    staff_view = teacher.get(f"/api/tests/{future_id}")
+    assert staff_view.status_code == 200 and staff_view.data["questions"][0]["correct_option"] == "B"
+
+    # Running now (started 10 minutes ago, 60 minutes long): open, with a closing time and server clock.
+    started = now - timedelta(minutes=10)
+    live_id, q = _online_test(campus, api, scheduled_date=f"{started:%Y-%m-%d}", start_time=f"{started:%H:%M}", duration_minutes=60)
+    detail = student.get(f"/api/tests/{live_id}")
+    assert detail.status_code == 200 and detail.data["test"]["closes_at"] and detail.data["server_time"]
+    assert student.post(f"/api/tests/{live_id}/submit", {"answers": {q: "B"}}, format="json").status_code == 200
+
+    # Finished (started 3 hours ago, 60 minutes long): answers refused, questions still viewable afterwards.
+    ended = now - timedelta(hours=3)
+    past_id, q = _online_test(campus, api, scheduled_date=f"{ended:%Y-%m-%d}", start_time=f"{ended:%H:%M}", duration_minutes=60)
+    late = student.post(f"/api/tests/{past_id}/submit", {"answers": {q: "B"}}, format="json")
+    assert late.status_code == 403 and "Time is over" in late.data["error"]
+    assert student.get(f"/api/tests/{past_id}").status_code == 200
+
+
+def test_student_test_list_includes_own_submission(campus, api):
+    done_id, q = _online_test(campus, api)
+    open_id, _ = _online_test(campus, api)
+    student = api(campus.students[0].user)
+    student.post(f"/api/tests/{done_id}/submit", {"answers": {q: "B"}}, format="json")
+
+    rows = {t["id"]: t for t in student.get("/api/tests").data["tests"]}
+    assert rows[done_id]["my_submission"]["marks_obtained"] == 1
+    assert rows[open_id]["my_submission"] is None
+    # Staff listings are unchanged (no per-student field).
+    staff_rows = api(campus.teachers[0].user).get("/api/tests").data["tests"]
+    assert all("my_submission" not in t for t in staff_rows)

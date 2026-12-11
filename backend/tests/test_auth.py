@@ -71,3 +71,44 @@ def test_mobile_bearer_token_flow(campus):
 def test_unauthenticated_api_is_rejected(campus):
     assert APIClient().get("/api/tests").status_code in (401, 403)
     assert APIClient().get("/api/question-papers/saved").status_code in (401, 403)
+
+
+def _login(client, username, password):
+    return client.post("/api/auth/login", {"username": username, "password": password}, format="json")
+
+
+def test_login_limit_counts_per_account_not_per_address(campus):
+    """A whole campus shares one address: one account's failures must not lock out the others."""
+    from django.core.cache import cache
+
+    cache.clear()
+    try:
+        client = APIClient()  # every request below comes from the same address
+        for _ in range(10):
+            assert _login(client, "student0", "wrong-password").status_code == 401
+        assert _login(client, "student0", "wrong-password").status_code == 429
+        # "name@anything" reaches the same account, so it shares that account's limit.
+        assert _login(client, "student0@example.com", "wrong-password").status_code == 429
+        # Other students on the same address can still sign in.
+        for i in range(1, 8):
+            assert _login(client, f"student{i}", PASSWORD).status_code == 200
+    finally:
+        cache.clear()
+
+
+def test_refresh_is_limited_per_session_not_shared_by_address(campus):
+    from django.core.cache import cache
+
+    cache.clear()
+    try:
+        clients = []
+        for i in range(3):
+            c = APIClient()
+            assert _login(c, f"student{i}", PASSWORD).status_code == 200
+            clients.append(c)
+        # Many refreshes from one address, spread over several sessions, are all allowed.
+        for _ in range(25):
+            for c in clients:
+                assert c.post("/api/auth/refresh").status_code == 200
+    finally:
+        cache.clear()

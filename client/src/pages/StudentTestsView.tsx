@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
@@ -23,6 +23,11 @@ interface TestRow {
   status: 'SCHEDULED' | 'LIVE' | 'COMPLETED' | 'CANCELLED';
   questionCount: number;
   submissionCount: number;
+  /** When an online test opens/closes (ISO time from the server; closes_at is null for untimed tests). */
+  opens_at?: string | null;
+  closes_at?: string | null;
+  /** This student's submission, included in student listings by newer API versions. */
+  my_submission?: Submission | null;
 }
 
 interface TestQuestion {
@@ -59,6 +64,12 @@ export const StudentTestsView: React.FC = () => {
   const [submissions, setSubmissions] = useState<Record<string, Submission | null>>({});
   const [attemptTestId, setAttemptTestId] = useState<string | null>(null);
   const [resultsTestId, setResultsTestId] = useState<string | null>(null);
+  // Re-check which tests are open every 15 s (local clock only, no requests).
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const studentId = user?.student_id;
 
@@ -84,6 +95,11 @@ export const StudentTestsView: React.FC = () => {
 
       if (studentId) {
         const onlineTests = myTests.filter((t) => t.mode === 'ONLINE');
+        if (onlineTests.every((t) => 'my_submission' in t)) {
+          // The list already carries this student's submissions: no extra request per test.
+          setSubmissions(Object.fromEntries(onlineTests.map((t) => [t.id, t.my_submission ?? null])));
+          return;
+        }
         const subEntries = await Promise.all(
           onlineTests.map(async (t) => {
             try {
@@ -126,10 +142,16 @@ export const StudentTestsView: React.FC = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {sortedTests.map((t) => {
             const submission = submissions[t.id];
+            const opensAt = t.opens_at ? Date.parse(t.opens_at) : null;
+            const closesAt = t.closes_at ? Date.parse(t.closes_at) : null;
+            const notOpenYet = opensAt !== null && clock < opensAt;
+            const timeOver = closesAt !== null && clock > closesAt;
             const canAttempt =
               t.mode === 'ONLINE' &&
               !submission &&
-              (t.status === 'LIVE' || t.status === 'SCHEDULED');
+              (t.status === 'LIVE' || t.status === 'SCHEDULED') &&
+              !notOpenYet &&
+              !timeOver;
 
             return (
               <div
@@ -187,6 +209,16 @@ export const StudentTestsView: React.FC = () => {
                   </button>
                 )}
 
+                {t.mode === 'ONLINE' && !submission && notOpenYet && opensAt !== null && (
+                  <p className="text-center text-[11px] font-semibold text-slate-500">
+                    Opens {new Date(opensAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}
+                  </p>
+                )}
+
+                {t.mode === 'ONLINE' && !submission && timeOver && (
+                  <p className="text-center text-[11px] font-semibold text-rose-700">Time is over — not submitted</p>
+                )}
+
                 {t.mode === 'OFFLINE' && t.question_paper_url && (
                   <a
                     href={t.question_paper_url}
@@ -208,6 +240,10 @@ export const StudentTestsView: React.FC = () => {
           testId={attemptTestId}
           studentId={studentId}
           onClose={() => setAttemptTestId(null)}
+          onRejected={() => {
+            setAttemptTestId(null);
+            load();
+          }}
           onSubmitted={(marksObtained, totalMarks) => {
             setAttemptTestId(null);
             showToast(`Test submitted! You scored ${marksObtained} / ${totalMarks}.`, 'success');
@@ -227,22 +263,70 @@ export const StudentTestsView: React.FC = () => {
   );
 };
 
+type Answers = Record<string, 'A' | 'B' | 'C' | 'D'>;
+
+/** Answers in progress are kept on the device, so a refresh or crash mid-test loses nothing. */
+const draftKey = (studentId: string | undefined, testId: string) => `erp:test-draft:${studentId || 'me'}:${testId}`;
+
+const readDraft = (key: string): Answers => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as Answers) : {};
+  } catch {
+    return {};
+  }
+};
+
+const forgetDraft = (key: string) => {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+const formatCountdown = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`;
+};
+
 const AttemptTestModal: React.FC<{
   testId: string;
   studentId?: string;
   onClose: () => void;
+  /** The server refused for good (time over, already submitted, closed): close and refresh the list. */
+  onRejected: () => void;
   onSubmitted: (marksObtained: number, totalMarks: number) => void;
-}> = ({ testId, studentId, onClose, onSubmitted }) => {
+}> = ({ testId, studentId, onClose, onRejected, onSubmitted }) => {
+  const storageKey = draftKey(studentId, testId);
   const [test, setTest] = useState<TestRow | null>(null);
   const [questions, setQuestions] = useState<TestQuestion[]>([]);
-  const [answers, setAnswers] = useState<Record<string, 'A' | 'B' | 'C' | 'D'>>({});
+  const [answers, setAnswers] = useState<Answers>(() => readDraft(storageKey));
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // Server clock minus device clock, so a wrong phone clock cannot stretch or cut the time.
+  const [clockOffset, setClockOffset] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  const autoSubmitted = useRef(false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(answers));
+    } catch {
+      /* storage full or disabled: the test still works, only without the safety copy */
+    }
+  }, [storageKey, answers]);
 
   useEffect(() => {
     (async () => {
       try {
-        const res = await apiFetch<{ test: TestRow; questions: TestQuestion[] }>(`/tests/${testId}`);
+        const res = await apiFetch<{ test: TestRow; questions: TestQuestion[]; server_time?: string }>(
+          `/tests/${testId}`
+        );
+        if (res.server_time) setClockOffset(Date.parse(res.server_time) - Date.now());
         setTest(res.test);
         setQuestions(res.questions || []);
       } catch (err: any) {
@@ -273,13 +357,45 @@ const AttemptTestModal: React.FC<{
           body: JSON.stringify({ student_id: studentId, answers })
         }
       );
+      forgetDraft(storageKey);
       onSubmitted(res.marksObtained, res.totalMarks);
     } catch (err: any) {
-      showToast(err.message || 'Failed to submit test.', 'error');
+      if (err?.status === 403 || err?.status === 409) {
+        // A final answer from the server (time over, already submitted, closed): no point retrying.
+        forgetDraft(storageKey);
+        showToast(err.message || 'This test no longer accepts answers.', 'error');
+        onRejected();
+      } else {
+        // Busy server or dropped connection: keep everything and let the student try again.
+        showToast(
+          `${err?.message || 'Could not submit.'} Your answers are saved on this device — press Submit Test again.`,
+          'error',
+          10000
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const closesAt = test?.closes_at ? Date.parse(test.closes_at) : null;
+  const remaining = closesAt === null ? null : closesAt - (now + clockOffset);
+
+  useEffect(() => {
+    if (closesAt === null) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [closesAt]);
+
+  useEffect(() => {
+    // When the countdown reaches zero, send what the student has once (the server allows a short grace).
+    if (remaining === null || remaining > 0 || autoSubmitted.current) return;
+    if (isLoading || isSubmitting || questions.length === 0) return;
+    autoSubmitted.current = true;
+    showToast('Time is up — submitting your answers.', 'info');
+    handleSubmit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remaining, isLoading, isSubmitting, questions.length]);
 
   const answeredCount = Object.keys(answers).length;
 
@@ -299,6 +415,16 @@ const AttemptTestModal: React.FC<{
               </p>
             )}
           </div>
+          {remaining !== null && (
+            <span
+              className={`ml-auto mr-3 px-3 py-1 rounded-full text-xs font-bold tabular-nums ${
+                remaining < 5 * 60 * 1000 ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'
+              }`}
+              aria-live="polite"
+            >
+              {remaining > 0 ? `${formatCountdown(remaining)} left` : 'Time is up'}
+            </span>
+          )}
           <button
             onClick={onClose}
             className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center"
