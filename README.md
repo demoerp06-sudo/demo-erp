@@ -77,3 +77,5 @@ k6/             load test for exam day
 
 Push to `main`. Vercel builds `client/`; Render runs the API from `backend/` using `render.yaml`.
 Run `python manage.py migrate` after each deploy that adds migrations.
+hi from chandrakala
+
