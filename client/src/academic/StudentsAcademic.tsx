@@ -97,7 +97,6 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
   const [classTeacherSectionIds, setClassTeacherSectionIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [addSecId, setAddSecId] = useState<string | null>(null);
 
   const isTeacher = user?.role === 'TEACHER';
   const canAdd = ['ADMIN', 'PRINCIPAL', 'HOD'].includes(user?.role || '');
@@ -226,27 +225,8 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
           title="Students"
           sub={`${currentBranch?.name || 'Campus'} · ${total} students across ${allSections.length} sections`}
           onBack={onExit}
-          right={
-            <span className="inline-flex gap-2">
-              {manage}
-              {canAdd && (
-                <button onClick={() => setAddSecId('')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
-                  + Add student
-                </button>
-              )}
-            </span>
-          }
+          right={manage}
         />
-        {addSecId !== null && (
-          <AddRealStudentModal
-            branchId={branchId}
-            classes={classes}
-            batches={batches}
-            defaultSectionId={addSecId || undefined}
-            onClose={() => setAddSecId(null)}
-            onAdded={() => { setAddSecId(null); loadBase(); }}
-          />
-        )}
         {classes.length === 0 ? (
           <Empty text="No classes found for this branch yet." />
         ) : (
