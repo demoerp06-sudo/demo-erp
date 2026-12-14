@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, RefreshCw, X } from 'lucide-react';
+import { uploadPhoto } from './store';
 import { useLatestRequest } from './latest';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -39,6 +40,7 @@ interface ApiTeacher {
   is_active: number;
   is_absent_today?: boolean;
   avatar_url?: string | null;
+  photo_url?: string | null;
   joining_date?: string | null;
 }
 
@@ -77,6 +79,8 @@ type Nav =
   | { v: 'home' }
   | { v: 'dept'; deptId: string; tab?: string }
   | { v: 'staff'; kind: 'teaching' | 'non-teaching'; id: string; tab?: string };
+
+const photoOf = (r: StaffRecord) => (r.kind === 'teaching' ? r.raw.photo_url || r.raw.avatar_url : r.raw.avatar_url);
 
 const PERIODS: { key: Period; label: string }[] = [
   { key: 'day', label: 'Day' },
@@ -242,6 +246,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       name: r.name,
       sub: `${r.deptName} · ${r.designation}`,
       status: r.status,
+      photo: photoOf(r),
     }));
 
   const addingDept = adding ? departments.find((d) => d.id === adding.deptId) : undefined;
@@ -379,7 +384,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
               >
                 {group.hod ? (
                   <button onClick={() => setNav({ v: 'staff', kind: group.hod!.kind, id: group.hod!.id })} className="mt-tile-card w-full sm:w-auto sm:min-w-[360px] text-left rounded-2xl bg-[#8f1218] text-white p-4 flex items-center gap-4">
-                    <Avatar name={group.hod.name} pid={group.hod.id} size={64} />
+                    <Avatar name={group.hod.name} src={photoOf(group.hod)} size={64} />
                     <span>
                       <b className="block text-base font-heading">{group.hod.name}</b>
                       <span className="text-xs text-white/75">{group.hod.designation}</span>
@@ -388,6 +393,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
                           {group.hod.raw.qualification || 'Faculty'} · {group.hod.raw.experience_years || 0} yrs
                         </span>
                       )}
+                      {!photoOf(group.hod) && isAdminOrPrincipal && <span className="block text-xs text-white font-semibold underline mt-1">Add photo</span>}
                     </span>
                   </button>
                 ) : group.hasHod ? (
@@ -508,7 +514,7 @@ const StaffGrid: React.FC<{ list: StaffRecord[]; empty: string; onOpen: (r: Staf
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
       {list.map((s) => (
         <button key={s.id} onClick={() => onOpen(s)} className="mt-tile-card text-left rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3 hover:border-[#d9a85a] transition">
-          <Avatar name={s.name} pid={s.id} size={46} />
+          <Avatar name={s.name} src={photoOf(s)} size={46} />
           <span className="min-w-0 flex-1">
             <b className="block text-sm text-slate-900 truncate">{s.name}</b>
             <span className="block text-[11px] text-slate-500 truncate">{s.designation}</span>
@@ -551,7 +557,7 @@ const RealDeptAttendance: React.FC<{
                 <tr key={s.id} className="border-b border-[#f7f2ec]">
                   <td className="py-2.5 pr-3">
                     <span className="inline-flex items-center gap-2">
-                      <Avatar name={s.name} pid={s.id} size={30} />
+                      <Avatar name={s.name} src={photoOf(s)} size={30} />
                       <span>
                         <b className="block text-slate-900 text-[13px]">{s.name}</b>
                         <span className="text-[11px] text-slate-500">{s.designation}</span>
@@ -664,7 +670,12 @@ const RealStaffDetail: React.FC<{
   return (
     <div className="space-y-5">
       <div className="rounded-3xl bg-[#8f1218] text-white p-5 flex items-center gap-4">
-        <PhotoBox pid={record.id} name={record.name} size={96} />
+        <PhotoBox
+          name={record.name}
+          src={photoOf(record)}
+          uploadTo={canEdit ? `/${record.kind === 'teaching' ? 'teachers' : 'staff'}/${record.id}/photo` : undefined}
+          onUploaded={onUpdated}
+        />
         <div className="min-w-0">
           <h2 className="text-xl font-bold font-heading">{record.name}</h2>
           <p className="text-sm text-white/80">{record.designation}</p>
@@ -746,6 +757,7 @@ const AddRealStaffModal: React.FC<{
   const [email, setEmail] = useState('');
   const [qualification, setQualification] = useState('');
   const [experience, setExperience] = useState('0');
+  const [photo, setPhoto] = useState<File | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [login, setLogin] = useState<{ username: string; password: string } | null>(null);
@@ -778,6 +790,11 @@ const AddRealStaffModal: React.FC<{
             }),
           });
       showToast(kind === 'hod' ? 'HOD added.' : 'Staff added.', 'success');
+      if (photo) {
+        // The person is already saved, so a photo problem must not look like a failed add.
+        await uploadPhoto(kind === 'non-teaching' ? `/staff/${res.staffId}/photo` : `/teachers/${res.teacherId}/photo`, photo)
+          .catch(() => showToast('The photo was not saved. Open their profile to add it.', 'error'));
+      }
       // The password is shown only once, so it stays on screen until it is closed.
       if (res.temporaryPassword) setLogin({ username: res.username, password: res.temporaryPassword });
       else finish();
@@ -863,6 +880,10 @@ const AddRealStaffModal: React.FC<{
           <label className="block">
             <span className="block text-xs font-semibold text-slate-600 mb-1">Email</span>
             <input className={inp} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="block text-xs font-semibold text-slate-600 mb-1">Photo (you can also add it later)</span>
+            <input className={inp} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
           </label>
         </div>
         <div className="px-5 py-4 border-t border-[#f0ebe4] flex items-center justify-between gap-3">

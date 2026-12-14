@@ -36,6 +36,7 @@ from apps.academics.views_operations import (
 )
 from apps.academics.views_people import (
     AcknowledgeSubstitutionView,
+    PersonPhotoView,
     StaffAttendanceMarkView,
     StaffCategoriesView,
     StaffDetailView,
@@ -95,6 +96,11 @@ urlpatterns = [
     path("batches/name-presets", BatchPresetsView.as_view()),
     path("batches/<str:batch_id>", BatchDetailView.as_view()),
     path("batches", BatchListCreateView.as_view()),
+    # Profile photos
+    path("people/me/photo", PersonPhotoView.as_view(), {"kind": "me"}),
+    path("teachers/<str:person_id>/photo", PersonPhotoView.as_view(), {"kind": "teacher"}),
+    path("staff/<str:person_id>/photo", PersonPhotoView.as_view(), {"kind": "staff"}),
+    path("students/<str:person_id>/photo", PersonPhotoView.as_view(), {"kind": "student"}),
     # Non-teaching staff
     path("staff/categories", StaffCategoriesView.as_view()),
     path("staff/<str:staff_id>/attendance", StaffAttendanceMarkView.as_view()),

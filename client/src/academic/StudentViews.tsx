@@ -4,7 +4,7 @@ import { ArrowLeft, Award, ClipboardCheck, Crosshair, Download, FileText, Pencil
 import {
   Student, SubjectName, TestResult, examFamily, QResult, chapterReport, chapterRanks, chapterTests, leaderboard, ordinal, pct, sectionById, sectionResults, studentTests, getStudents, staffById,
 } from './sampleData';
-import { Avatar, ChapterIcon, SubjectIcon, EditableCard, PhotoBox, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
+import { Avatar, ChapterIcon, SubjectIcon, EditableCard, Bar, BarChart, Card, Chip, Donut, GREEN, GREY, AMBER, RED, Legend, LineChart, Pill, StatCard, Stacked, TabBar } from './ui';
 
 // ---------- student grid (photo + roll number) ----------
 export const StudentGrid: React.FC<{ sectionId: string; onOpen: (id: string) => void }> = ({ sectionId, onOpen }) => {
@@ -101,7 +101,7 @@ export const StudentProfile: React.FC<{ student: Student }> = ({ student }) => {
     <div className="space-y-5">
       {/* header card */}
       <div className="rounded-3xl bg-[#8f1218] text-white p-5 sm:p-6 flex flex-col sm:flex-row gap-5">
-        <PhotoBox pid={student.id} name={student.name} size={96} />
+        <Avatar name={student.name} size={96} square />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold font-heading">{student.name}</h2>
           <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[13px] text-white/85">

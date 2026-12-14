@@ -572,7 +572,7 @@ const RealStudentProfileView: React.FC<{
         ]}
       />
       <div className="rounded-3xl bg-[#8f1218] text-white p-5 sm:p-6 flex flex-col sm:flex-row gap-5">
-        <PhotoBox pid={profile.id} name={profile.name} size={96} />
+        <PhotoBox name={profile.name} src={profile.photo_url} uploadTo={canEdit ? `/students/${profile.id}/photo` : undefined} />
         <div className="min-w-0 flex-1">
           <h2 className="text-xl font-bold font-heading">{profile.name}</h2>
           <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 text-[13px] text-white/85">

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import secrets
 
+from PIL import Image
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, Subquery, Sum
 from drf_spectacular.utils import extend_schema
@@ -1227,6 +1228,72 @@ class StudentDetailView(APIView):
             return Response({"error": "Student not found."}, status=status.HTTP_404_NOT_FOUND)
         log_audit(request, "STUDENT_DEACTIVATED", "student_profiles", student_id, {})
         return Response({"success": True, "message": "Student deactivated successfully."})
+
+
+PHOTO_EXTENSIONS = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}
+PHOTO_MAX_BYTES = 5 * 1024 * 1024
+
+
+class PersonPhotoView(APIView):
+    """Save someone's real photo. ``kind`` comes from the URL: teacher, staff, student, or me (the signed-in user)."""
+
+    permission_classes = (IsAuthenticated,)
+    parser_classes = (MultiPartParser, FormParser)
+
+    @staticmethod
+    def _find(request, kind: str, person_id: str | None):
+        """(user, profile holding photo_url or None), or None when it does not exist or this user may not change it."""
+        me = request.user
+        if kind == "me":
+            # Students' photos are used to check who leaves the hostel, so staff set those.
+            return None if me.role == "STUDENT" else (me, TeacherProfile.objects.filter(user_id=me.id).first())
+        if kind == "staff":
+            user, profile = User.objects.filter(id=person_id, role__in=NON_TEACHING_ROLES).first(), None
+        else:
+            model = TeacherProfile if kind == "teacher" else StudentProfile
+            profile = model.objects.select_related("user").filter(id=person_id).first()
+            user = profile.user if profile else None
+        if not user:
+            return None
+        if me.role != "ADMIN" and user.branch_id != me.branch_id:
+            return None
+        allowed = me.role in ("ADMIN", "PRINCIPAL")
+        if kind == "teacher" and me.role == "HOD":
+            allowed = profile.department_id == resolve_hod_department_id(me)
+        elif kind == "student" and me.role == "HOD":
+            allowed = True
+        elif kind == "student" and me.role == "TEACHER":
+            allowed = profile.section_id in _teacher_section_ids(me)
+        return (user, profile) if allowed else None
+
+    @extend_schema(responses={"200": serializers.DictField()}, tags=["people"])
+    def post(self, request, kind: str, person_id: str | None = None):
+        found = self._find(request, kind, person_id)
+        if not found:
+            return Response({"error": "You cannot change this person's photo."}, status=status.HTTP_403_FORBIDDEN)
+        file = request.FILES.get("photo")
+        if not file:
+            return Response({"error": "Choose a photo to upload."}, status=status.HTTP_400_BAD_REQUEST)
+        if file.size > PHOTO_MAX_BYTES:
+            return Response({"error": "The photo must be smaller than 5 MB."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            with Image.open(file) as image:
+                extension = PHOTO_EXTENSIONS.get(image.format)
+                image.verify()
+        except Exception:  # Pillow raises many different errors for files that are not images
+            extension = None
+        if not extension:
+            return Response({"error": "Use a JPG, PNG or WEBP photo."}, status=status.HTTP_400_BAD_REQUEST)
+        file.seek(0)
+        url = save_uploaded_media("profile_photos", f"photo{extension}", file)
+        user, profile = found
+        user.avatar_url = url
+        user.save(update_fields=["avatar_url"])
+        if profile:
+            profile.photo_url = url
+            profile.save(update_fields=["photo_url"])
+        log_audit(request, "PHOTO_UPDATED", "users", user.id, {"kind": kind})
+        return Response({"success": True, "photoUrl": url})
 
 
 class StudentPhotoUploadView(APIView):

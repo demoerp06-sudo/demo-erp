@@ -485,3 +485,48 @@ def test_hod_works_only_in_own_department(campus, api):
     assert hod.post("/api/teachers", {**body, "department_id": dept.id}, format="json").status_code == 403
     assert hod.post("/api/teachers", {**body, "department_id": campus.dept.id}, format="json").status_code == 201
     assert [m["id"] for m in hod.get("/api/staff").data["staffMembers"]] == [mine.data["staffId"]]
+
+
+def _photo(image_format="PNG"):
+    import io
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buffer, image_format)
+    return {"photo": SimpleUploadedFile("me.html", buffer.getvalue())}
+
+
+def test_photo_upload_saves_for_the_right_people_only(campus, api, settings, tmp_path):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    settings.MEDIA_ROOT = tmp_path
+    admin, teacher, student = api(campus.admin), campus.teachers[0], campus.students[0]
+
+    done = admin.post(f"/api/teachers/{teacher.id}/photo", _photo(), format="multipart")
+    assert done.status_code == 200 and done.data["photoUrl"].endswith(".png")  # named by content, not by the sender
+    row = next(t for t in admin.get("/api/teachers").data["teachers"] if t["id"] == teacher.id)
+    assert row["photo_url"] == row["avatar_url"] == done.data["photoUrl"]
+    assert admin.post(f"/api/staff/{campus.floor.id}/photo", _photo("JPEG"), format="multipart").status_code == 200
+
+    fake = {"photo": SimpleUploadedFile("x.png", b"<script>not an image</script>")}
+    assert admin.post(f"/api/teachers/{teacher.id}/photo", fake, format="multipart").status_code == 400
+    assert admin.post(f"/api/teachers/{teacher.id}/photo", {}, format="multipart").status_code == 400
+
+    # A teacher: own photo and own section's students, nobody else. Section B is not theirs.
+    t = api(teacher.user)
+    assert t.post("/api/people/me/photo", _photo(), format="multipart").status_code == 200
+    assert t.post(f"/api/students/{student.id}/photo", _photo(), format="multipart").status_code == 200
+    assert t.post(f"/api/students/{campus.students[6].id}/photo", _photo(), format="multipart").status_code == 403
+    assert t.post(f"/api/teachers/{campus.teachers[1].id}/photo", _photo(), format="multipart").status_code == 403
+    # The staff address cannot be used to change an admin.
+    assert admin.post(f"/api/staff/{campus.admin.id}/photo", _photo(), format="multipart").status_code == 403
+
+    s = api(student.user)
+    for path in ("people/me/photo", f"students/{student.id}/photo", f"teachers/{teacher.id}/photo"):
+        assert s.post(f"/api/{path}", _photo(), format="multipart").status_code == 403
+    _, other_admin, _, _, _ = _other_branch_setup()
+    other_admin.role = "PRINCIPAL"
+    other_admin.save()
+    assert api(other_admin).post(f"/api/teachers/{teacher.id}/photo", _photo(), format="multipart").status_code == 403
