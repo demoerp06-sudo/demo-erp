@@ -253,7 +253,7 @@ export function App() {
           <Suspense fallback={<AcademicLoading />}>
           {activeTab === 'dashboard-home' ? (
             <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
-          ) : activeTab === 'staffs' && (leadRole || user?.role === 'EXAM_DEPARTMENT' || !!myDept) ? (
+          ) : activeTab === 'staffs' && (leadRole || user?.role === 'EXAM_DEPARTMENT' || user?.role === 'HOD') ? (
             <Suspense fallback={<AcademicLoading />}><StaffsAcademic onExit={() => setActiveTab('dashboard-home')} lockDept={myDept || undefined} /></Suspense>
           ) : activeTab === 'students' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>

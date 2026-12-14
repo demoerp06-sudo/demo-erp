@@ -116,6 +116,28 @@ class TeacherProfile(TimestampedModel):
         db_table = "teacher_profiles"
 
 
+class NonTeachingProfile(TimestampedModel):
+    """Links a non-teaching staff account to the department it works in."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="non_teaching_profile",
+        db_column="user_id",
+    )
+    department = models.ForeignKey(
+        "core.Department",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="non_teaching_staff",
+        db_column="department_id",
+    )
+
+    class Meta:
+        db_table = "non_teaching_profiles"
+
+
 class TeacherAssignment(StringIdModel):
     """Subject/class/section/batch teaching assignment."""
 

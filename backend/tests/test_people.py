@@ -428,3 +428,60 @@ def test_branch_meta_lists_sections_with_their_class(campus, api):
     assert res.status_code == 200
     assert {(s["id"], s["class_id"]) for s in res.data["sections"]} == {("sec-a", campus.klass.id), ("sec-b", campus.klass.id)}
     assert [c["id"] for c in res.data["classes"]] == [campus.klass.id]
+
+
+def _new_dept(campus):
+    from apps.core.models import Department
+
+    return Department.objects.create(id="dept-bio", branch=campus.branch, name="Biology", code="BIO")
+
+
+def test_department_needs_its_one_hod_before_other_staff(campus, api):
+    from apps.accounts.models import User
+
+    admin, dept = api(campus.admin), _new_dept(campus)
+    teacher = {"name": "T One", "employee_id": "B-2", "department_id": dept.id, "designation": "Faculty"}
+    helper = {"name": "Ravi Kumar", "staff_category": "Cleaning", "department_id": dept.id}
+    users = User.objects.count()
+    assert admin.post("/api/teachers", teacher, format="json").status_code == 409
+    assert admin.post("/api/staff", helper, format="json").status_code == 409
+    assert User.objects.count() == users  # nothing half-saved
+
+    hod = {"name": "Dr Bio", "employee_id": "B-1", "department_id": dept.id, "is_hod": True}
+    assert api(campus.hod).post("/api/teachers", hod, format="json").status_code == 403
+    created = admin.post("/api/teachers", hod, format="json")
+    assert created.status_code == 201
+    dept.refresh_from_db()
+    user = User.objects.get(id=created.data["userId"])
+    assert dept.hod_user_id == user.id and user.role == "HOD" and user.teacher_profile.is_hod
+    row = next(d for d in admin.get("/api/teachers/departments").data["departments"] if d["id"] == dept.id)
+    assert row["hod_name"] == "Dr Bio"
+    assert admin.post("/api/teachers", {**hod, "employee_id": "B-9"}, format="json").status_code == 409  # only one
+
+    added = admin.post("/api/teachers", teacher, format="json")
+    assert added.status_code == 201
+    assert admin.post("/api/teachers", teacher, format="json").status_code == 409  # employee ID already used
+    # Nobody else can be given the HOD title by the back door.
+    title = {"designation": "Professor & HOD"}
+    assert admin.post("/api/teachers", {**teacher, "employee_id": "B-3", **title}, format="json").status_code == 400
+    assert admin.put(f"/api/teachers/{added.data['teacherId']}", title, format="json").status_code == 400
+
+    first, second = (admin.post("/api/staff", helper, format="json") for _ in range(2))
+    assert first.status_code == second.status_code == 201
+    assert first.data["username"] != second.data["username"]  # same name, separate logins
+    listed = {m["id"]: m["department_id"] for m in admin.get("/api/staff").data["staffMembers"]}
+    assert listed[first.data["staffId"]] == dept.id and listed[campus.floor.id] is None
+
+
+def test_hod_works_only_in_own_department(campus, api):
+    admin, dept = api(campus.admin), _new_dept(campus)
+    admin.post("/api/teachers", {"name": "Dr Bio", "employee_id": "B-1", "department_id": dept.id, "is_hod": True}, format="json")
+    helper = {"name": "Helper", "staff_category": "Cleaning"}
+    mine = admin.post("/api/staff", {**helper, "department_id": campus.dept.id}, format="json")
+    admin.post("/api/staff", {**helper, "department_id": dept.id}, format="json")
+
+    hod = api(campus.hod)  # Physics
+    body = {"name": "New", "employee_id": "P-9", "designation": "Faculty"}
+    assert hod.post("/api/teachers", {**body, "department_id": dept.id}, format="json").status_code == 403
+    assert hod.post("/api/teachers", {**body, "department_id": campus.dept.id}, format="json").status_code == 201
+    assert [m["id"] for m in hod.get("/api/staff").data["staffMembers"]] == [mine.data["staffId"]]

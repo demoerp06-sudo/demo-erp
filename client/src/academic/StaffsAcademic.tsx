@@ -19,6 +19,7 @@ interface ApiDepartment {
   name: string;
   code: string;
   hod_user_id: string | null;
+  hod_name?: string | null;
 }
 
 interface ApiTeacher {
@@ -52,6 +53,8 @@ interface ApiNonTeaching {
   avatar_url: string | null;
   is_active: number;
   attendance_status: string;
+  department_id?: string | null;
+  department_name?: string | null;
 }
 
 interface ApiTimetableSlot {
@@ -82,7 +85,10 @@ const PERIODS: { key: Period; label: string }[] = [
   { key: 'year', label: 'Year' },
 ];
 
+// Support staff not linked to any department are listed together under this tile.
 const NON_TEACHING_DEPT_ID = '__non_teaching__';
+const HOD_DESIGNATION = 'Professor & HOD';
+type AddKind = 'hod' | 'teaching' | 'non-teaching';
 
 export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => void; lockDept?: string }> = ({ onExit, onManage, lockDept }) => {
   const { user, currentBranch } = useAuth();
@@ -99,7 +105,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
   const [categories, setCategories] = useState<string[]>(['Floor In Charge', 'Cleaning', 'Bus', 'Warden', 'Mess']);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [adding, setAdding] = useState<string | 'any' | null>(null);
+  const [adding, setAdding] = useState<{ kind: AddKind; deptId: string } | null>(null);
   const [pop, setPop] = useState<{ title: string; rows: PersonRow[]; initial: 'P' | 'A' | 'L' | 'all' } | null>(null);
 
   const canManage = ['ADMIN', 'PRINCIPAL', 'HOD'].includes(user?.role || '');
@@ -137,11 +143,12 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
   }, [loadData]);
 
   const lockedDeptObj = useMemo(() => {
-    if (lockDept) {
-      return departments.find((d) => d.name.toLowerCase() === lockDept.toLowerCase() || d.id === lockDept) || null;
-    }
+    // The server sends a HOD only their own department, so that wins over the name passed in.
     if (user?.role === 'HOD' && departments.length === 1) {
       return departments[0];
+    }
+    if (lockDept) {
+      return departments.find((d) => d.name.toLowerCase() === lockDept.toLowerCase() || d.id === lockDept) || null;
     }
     return null;
   }, [lockDept, departments, user?.role]);
@@ -176,8 +183,8 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
     const nList: StaffRecord[] = nonTeaching.map((s) => ({
       kind: 'non-teaching',
       id: s.id,
-      deptId: NON_TEACHING_DEPT_ID,
-      deptName: 'Administration & Support',
+      deptId: s.department_id || NON_TEACHING_DEPT_ID,
+      deptName: s.department_name || 'Administration & Support',
       name: s.name,
       designation: s.staff_category || s.role.replace(/_/g, ' '),
       isHod: false,
@@ -196,26 +203,30 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
 
   const deptGroups = useMemo(() => {
     const groups = departments.map((d) => {
-      const list = allRecords.filter((r) => r.kind === 'teaching' && r.deptId === d.id);
+      const list = allRecords.filter((r) => r.deptId === d.id);
       const hod = list.find((r) => r.isHod || (d.hod_user_id && r.kind === 'teaching' && r.raw.user_id === d.hod_user_id)) || null;
       const present = list.filter((r) => r.status === 'P').length;
       return {
         id: d.id,
         name: d.name,
         hod,
-        teaching: list.filter((r) => r.id !== hod?.id),
-        nonTeaching: [] as StaffRecord[],
+        hodName: hod?.name || d.hod_name || null,
+        hasHod: !!hod || !!d.hod_user_id,
+        teaching: list.filter((r): boolean => r.kind === 'teaching' && r.id !== hod?.id),
+        nonTeaching: list.filter((r): boolean => r.kind === 'non-teaching'),
         list,
         presentPct: pct(present, list.length),
       };
     });
-    if (!lockedDeptObj && nonTeaching.length > 0) {
-      const ntList = allRecords.filter((r) => r.kind === 'non-teaching');
+    const ntList = allRecords.filter((r) => r.deptId === NON_TEACHING_DEPT_ID);
+    if (!lockedDeptObj && ntList.length > 0) {
       const present = ntList.filter((r) => r.status === 'P').length;
       groups.push({
         id: NON_TEACHING_DEPT_ID,
         name: 'Administration',
         hod: null,
+        hodName: null,
+        hasHod: true,
         teaching: [],
         nonTeaching: ntList,
         list: ntList,
@@ -223,7 +234,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       });
     }
     return groups;
-  }, [departments, allRecords, lockedDeptObj, nonTeaching.length]);
+  }, [departments, allRecords, lockedDeptObj]);
 
   const toPersonRows = (list: StaffRecord[]): PersonRow[] =>
     list.map((r) => ({
@@ -233,19 +244,15 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
       status: r.status,
     }));
 
-  const addModal = adding ? (
+  const addingDept = adding ? departments.find((d) => d.id === adding.deptId) : undefined;
+  const addModal = adding && addingDept ? (
     <AddRealStaffModal
-      branchId={branchId}
-      departments={departments}
-      designations={designations}
+      kind={adding.kind}
+      department={addingDept}
+      designations={designations.filter((d) => d !== HOD_DESIGNATION)}
       categories={categories}
-      defaultDeptId={adding === 'any' || adding === NON_TEACHING_DEPT_ID ? undefined : adding}
-      allowNonTeaching={isAdminOrPrincipal}
       onClose={() => setAdding(null)}
-      onAdded={() => {
-        setAdding(null);
-        loadData();
-      }}
+      onAdded={loadData}
     />
   ) : null;
 
@@ -283,7 +290,6 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
 
     return (
       <div className="space-y-6 max-w-7xl mx-auto">
-        {addModal}
         {pop && (
           <PeopleModal
             title={pop.title}
@@ -301,13 +307,6 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
           title="Staffs"
           sub={`${currentBranch?.name || 'Campus'} · ${allRecords.length} staff across ${deptGroups.length} departments`}
           onBack={onExit}
-          right={
-            canManage ? (
-              <button onClick={() => setAdding('any')} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
-                + Add staff
-              </button>
-            ) : undefined
-          }
         />
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
           <StatCard label="Total staff" value={allRecords.length} tone="slate" onClick={() => show('All staff · today', 'all')} />
@@ -324,10 +323,10 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
                 <div className="min-w-0 w-full">
                   <p className="text-sm font-bold text-slate-900 font-heading truncate">{d.name}</p>
                   {d.id !== NON_TEACHING_DEPT_ID && (
-                    <p className="text-[11px] text-slate-500 truncate">HOD: {d.hod?.name ?? '-'}</p>
+                    <p className="text-[11px] text-slate-500 truncate">HOD: {d.hodName ?? 'Not assigned'}</p>
                   )}
                   <p className="text-[11px] text-slate-500">
-                    {d.id === NON_TEACHING_DEPT_ID ? `${d.nonTeaching.length} non-teaching` : `${d.list.length} teaching`}
+                    {d.id === NON_TEACHING_DEPT_ID ? `${d.nonTeaching.length} non-teaching` : `${d.list.length - d.nonTeaching.length} teaching · ${d.nonTeaching.length} non-teaching`}
                   </p>
                 </div>
                 <div className="w-full">
@@ -366,42 +365,57 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
           onBack={() => (lockedDeptObj ? onExit() : setNav({ v: 'home' }))}
           crumbs={lockedDeptObj ? [{ label: group.name }] : crumbs}
           right={
-            <span className="inline-flex items-center gap-3">
-              {canManage && (
-                <button onClick={() => setAdding(group.id)} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
-                  + Add staff
-                </button>
-              )}
-              <SubjectIcon subject={group.name} className="w-11 h-11" />
-            </span>
+            <SubjectIcon subject={group.name} className="w-11 h-11" />
           }
         />
         {addModal}
         <TabBar items={['Faculty', 'Attendance']} value={tab} onChange={(t) => setNav({ v: 'dept', deptId: group.id, tab: t })} />
         {tab === 'Faculty' ? (
           <div className="space-y-6">
-            {group.hod && (
-              <div>
-                <h3 className="text-sm font-bold font-heading text-slate-900 mb-2">Head of department</h3>
-                <button onClick={() => setNav({ v: 'staff', kind: group.hod!.kind, id: group.hod!.id })} className="mt-tile-card w-full sm:w-auto sm:min-w-[360px] text-left rounded-2xl bg-[#8f1218] text-white p-4 flex items-center gap-4">
-                  <Avatar name={group.hod.name} pid={group.hod.id} size={64} />
-                  <span>
-                    <b className="block text-base font-heading">{group.hod.name}</b>
-                    <span className="text-xs text-white/75">{group.hod.designation}</span>
-                    {group.hod.kind === 'teaching' && (
-                      <span className="block text-xs text-white/75 mt-0.5">
-                        {group.hod.raw.qualification || 'Faculty'} · {group.hod.raw.experience_years || 0} yrs
-                      </span>
-                    )}
-                  </span>
-                </button>
-              </div>
-            )}
             {group.id !== NON_TEACHING_DEPT_ID && (
-              <Group title="Teaching staff" list={group.teaching} onOpen={(r) => setNav({ v: 'staff', kind: r.kind, id: r.id })} />
+              <StaffSection
+                title="Head of department"
+                action={isAdminOrPrincipal && !group.hasHod ? { label: '+ Add HOD', onClick: () => setAdding({ kind: 'hod', deptId: group.id }) } : undefined}
+              >
+                {group.hod ? (
+                  <button onClick={() => setNav({ v: 'staff', kind: group.hod!.kind, id: group.hod!.id })} className="mt-tile-card w-full sm:w-auto sm:min-w-[360px] text-left rounded-2xl bg-[#8f1218] text-white p-4 flex items-center gap-4">
+                    <Avatar name={group.hod.name} pid={group.hod.id} size={64} />
+                    <span>
+                      <b className="block text-base font-heading">{group.hod.name}</b>
+                      <span className="text-xs text-white/75">{group.hod.designation}</span>
+                      {group.hod.kind === 'teaching' && (
+                        <span className="block text-xs text-white/75 mt-0.5">
+                          {group.hod.raw.qualification || 'Faculty'} · {group.hod.raw.experience_years || 0} yrs
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                ) : group.hasHod ? (
+                  <p className="text-sm font-semibold text-slate-900">{group.hodName || 'Assigned'}</p>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    No HOD assigned yet.{isAdminOrPrincipal ? ' Add the HOD first. After that you can add teaching and non-teaching staff.' : ''}
+                  </p>
+                )}
+              </StaffSection>
             )}
-            {group.id === NON_TEACHING_DEPT_ID && (
-              <Group title="Non-teaching staff" list={group.nonTeaching} onOpen={(r) => setNav({ v: 'staff', kind: r.kind, id: r.id })} />
+            {group.id !== NON_TEACHING_DEPT_ID && (group.hasHod || group.teaching.length > 0) && (
+              <StaffSection
+                title="Teaching staff"
+                count={group.teaching.length}
+                action={canManage && group.hasHod ? { label: '+ Add staff', onClick: () => setAdding({ kind: 'teaching', deptId: group.id }) } : undefined}
+              >
+                <StaffGrid list={group.teaching} empty="No teaching staff added yet." onOpen={(r) => setNav({ v: 'staff', kind: r.kind, id: r.id })} />
+              </StaffSection>
+            )}
+            {(group.hasHod || group.nonTeaching.length > 0) && (
+              <StaffSection
+                title="Non-teaching staff"
+                count={group.nonTeaching.length}
+                action={isAdminOrPrincipal && group.hasHod && group.id !== NON_TEACHING_DEPT_ID ? { label: '+ Add staff', onClick: () => setAdding({ kind: 'non-teaching', deptId: group.id }) } : undefined}
+              >
+                <StaffGrid list={group.nonTeaching} empty="No non-teaching staff added yet." onOpen={(r) => setNav({ v: 'staff', kind: r.kind, id: r.id })} />
+              </StaffSection>
             )}
           </div>
         ) : (
@@ -466,29 +480,44 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
   );
 };
 
-const Group: React.FC<{ title: string; list: StaffRecord[]; onOpen: (r: StaffRecord) => void }> = ({ title, list, onOpen }) => (
-  <div>
-    <h3 className="text-sm font-bold font-heading text-slate-900 mb-2">
-      {title} <span className="text-slate-500 font-medium">({list.length})</span>
-    </h3>
-    {list.length === 0 ? (
-      <p className="text-xs text-slate-500">No staff in this group.</p>
-    ) : (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {list.map((s) => (
-          <button key={s.id} onClick={() => onOpen(s)} className="mt-tile-card text-left rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3 hover:border-[#d9a85a] transition">
-            <Avatar name={s.name} pid={s.id} size={46} />
-            <span className="min-w-0 flex-1">
-              <b className="block text-sm text-slate-900 truncate">{s.name}</b>
-              <span className="block text-[11px] text-slate-500 truncate">{s.designation}</span>
-            </span>
-            <Pill tone={s.status === 'P' ? 'green' : 'red'}>{s.status === 'P' ? 'Present' : 'Absent'}</Pill>
-          </button>
-        ))}
-      </div>
-    )}
-  </div>
+const StaffSection: React.FC<{
+  title: string;
+  count?: number;
+  action?: { label: string; onClick: () => void };
+  children: React.ReactNode;
+}> = ({ title, count, action, children }) => (
+  <section className="rounded-2xl border border-[#ece4da] bg-white p-4">
+    <div className="flex items-center justify-between gap-3 mb-3 min-h-9">
+      <h3 className="text-sm font-bold font-heading text-slate-900">
+        {title} {count !== undefined && <span className="text-slate-500 font-medium">({count})</span>}
+      </h3>
+      {action && (
+        <button onClick={action.onClick} className="shrink-0 px-3.5 py-2 rounded-xl bg-[#a3161b] text-white text-xs font-semibold hover:bg-[#8f1218] transition">
+          {action.label}
+        </button>
+      )}
+    </div>
+    {children}
+  </section>
 );
+
+const StaffGrid: React.FC<{ list: StaffRecord[]; empty: string; onOpen: (r: StaffRecord) => void }> = ({ list, empty, onOpen }) =>
+  list.length === 0 ? (
+    <p className="text-xs text-slate-500">{empty}</p>
+  ) : (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      {list.map((s) => (
+        <button key={s.id} onClick={() => onOpen(s)} className="mt-tile-card text-left rounded-2xl border border-[#ece4da] bg-white p-3 flex items-center gap-3 hover:border-[#d9a85a] transition">
+          <Avatar name={s.name} pid={s.id} size={46} />
+          <span className="min-w-0 flex-1">
+            <b className="block text-sm text-slate-900 truncate">{s.name}</b>
+            <span className="block text-[11px] text-slate-500 truncate">{s.designation}</span>
+          </span>
+          <Pill tone={s.status === 'P' ? 'green' : 'red'}>{s.status === 'P' ? 'Present' : 'Absent'}</Pill>
+        </button>
+      ))}
+    </div>
+  );
 
 const RealDeptAttendance: React.FC<{
   list: StaffRecord[];
@@ -699,21 +728,19 @@ const RealStaffDetail: React.FC<{
   );
 };
 
+const ADD_TITLE: Record<AddKind, string> = { hod: 'Add HOD', teaching: 'Add teaching staff', 'non-teaching': 'Add non-teaching staff' };
+
 const AddRealStaffModal: React.FC<{
-  branchId: string;
-  departments: ApiDepartment[];
+  kind: AddKind;
+  department: ApiDepartment;
   designations: string[];
   categories: string[];
-  defaultDeptId?: string;
-  allowNonTeaching: boolean;
   onClose: () => void;
   onAdded: () => void;
-}> = ({ branchId, departments, designations, categories, defaultDeptId, allowNonTeaching, onClose, onAdded }) => {
-  const [kind, setKind] = useState<'teaching' | 'non-teaching'>('teaching');
+}> = ({ kind, department, designations, categories, onClose, onAdded }) => {
   const [name, setName] = useState('');
   const [employeeId, setEmployeeId] = useState('');
-  const [deptId, setDeptId] = useState(defaultDeptId || departments[0]?.id || '');
-  const [designation, setDesignation] = useState(designations[0] || 'Faculty');
+  const [designation, setDesignation] = useState(designations.includes('Faculty') ? 'Faculty' : designations[0] || 'Faculty');
   const [category, setCategory] = useState(categories[0] || 'Floor In Charge');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -721,104 +748,104 @@ const AddRealStaffModal: React.FC<{
   const [experience, setExperience] = useState('0');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [login, setLogin] = useState<{ username: string; password: string } | null>(null);
 
   const inp = 'w-full px-3 py-2 rounded-xl border border-[#ded9cf] bg-white text-sm text-slate-900 outline-none focus:border-[#a3161b]';
 
+  const finish = () => {
+    onClose();
+    onAdded();
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return setErr('Enter the staff member name.');
-    if (kind === 'teaching' && (!employeeId.trim() || !deptId)) {
-      return setErr('Employee ID and department are required for teaching staff.');
-    }
+    if (!name.trim()) return setErr('Enter the name.');
+    if (kind !== 'non-teaching' && !employeeId.trim()) return setErr('Enter the employee ID.');
     setBusy(true);
     setErr('');
+    const common = { name: name.trim(), department_id: department.id, phone: phone.trim(), email: email.trim() || undefined };
     try {
-      if (kind === 'teaching') {
-        const res = await apiFetch<any>('/teachers', {
-          method: 'POST',
-          body: JSON.stringify({
-            branch_id: branchId || undefined,
-            name: name.trim(),
-            employee_id: employeeId.trim(),
-            department_id: deptId,
-            designation,
-            phone: phone.trim(),
-            email: email.trim() || undefined,
-            qualification: qualification.trim(),
-            experience_years: Number(experience) || 0,
-          }),
-        });
-        showToast(
-          res.temporaryPassword
-            ? `Teacher added. Login: ${res.username} / ${res.temporaryPassword}`
-            : 'Teacher added successfully.',
-          'success'
-        );
-      } else {
-        const res = await apiFetch<any>('/staff', {
-          method: 'POST',
-          body: JSON.stringify({
-            branch_id: branchId || undefined,
-            name: name.trim(),
-            staff_category: category,
-            phone: phone.trim(),
-            email: email.trim() || undefined,
-          }),
-        });
-        showToast(
-          res.temporaryPassword
-            ? `Staff added. Login: ${res.username} / ${res.temporaryPassword}`
-            : 'Staff added successfully.',
-          'success'
-        );
-      }
-      onAdded();
+      const res = kind === 'non-teaching'
+        ? await apiFetch<any>('/staff', { method: 'POST', body: JSON.stringify({ ...common, staff_category: category }) })
+        : await apiFetch<any>('/teachers', {
+            method: 'POST',
+            body: JSON.stringify({
+              ...common,
+              employee_id: employeeId.trim(),
+              ...(kind === 'hod' ? { is_hod: true } : { designation }),
+              qualification: qualification.trim(),
+              experience_years: Number(experience) || 0,
+            }),
+          });
+      showToast(kind === 'hod' ? 'HOD added.' : 'Staff added.', 'success');
+      // The password is shown only once, so it stays on screen until it is closed.
+      if (res.temporaryPassword) setLogin({ username: res.username, password: res.temporaryPassword });
+      else finish();
     } catch (e: any) {
-      setErr(e?.message || 'Failed to add staff.');
+      setErr(e?.message || 'Could not add this person.');
     } finally {
       setBusy(false);
     }
   };
 
+  if (login) {
+    return (
+      <div className="fixed inset-0 z-[70] bg-slate-900/50 flex items-center justify-center p-4">
+        <div role="dialog" aria-label="Login details" className="bg-white rounded-3xl shadow-2xl w-full max-w-sm p-5 space-y-4">
+          <h3 className="text-base font-bold font-heading text-slate-900">{name.trim()} added</h3>
+          <p className="text-xs text-slate-600">Write down this login and give it to them. The password is not shown again.</p>
+          <dl className="rounded-2xl bg-slate-50 border border-slate-200 p-3 text-sm space-y-2">
+            <div>
+              <dt className="text-xs text-slate-500">Username</dt>
+              <dd className="font-semibold text-slate-900 break-all select-all">{login.username}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-slate-500">Password</dt>
+              <dd className="font-semibold text-slate-900 break-all select-all">{login.password}</dd>
+            </div>
+          </dl>
+          <button onClick={finish} className="w-full px-4 py-2 rounded-xl bg-[#a3161b] text-white text-sm font-semibold hover:bg-[#8f1218]">Done</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-[70] bg-slate-900/50 flex items-center justify-center p-4" onClick={onClose}>
       <form onClick={(e) => e.stopPropagation()} onSubmit={submit} className="bg-white rounded-3xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#f0ebe4]">
-          <h3 className="text-base font-bold font-heading text-slate-900">Add staff</h3>
+          <div>
+            <h3 className="text-base font-bold font-heading text-slate-900">{ADD_TITLE[kind]}</h3>
+            <p className="text-xs text-slate-500">{department.name}</p>
+          </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"><X className="w-4 h-4" /></button>
         </div>
         <div className="p-5 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {allowNonTeaching && (
-            <label className="block sm:col-span-2">
-              <span className="block text-xs font-semibold text-slate-600 mb-1">Staff type</span>
-              <select className={inp} value={kind} onChange={(e) => setKind(e.target.value as 'teaching' | 'non-teaching')}>
-                <option value="teaching">Teaching faculty</option>
-                <option value="non-teaching">Non-teaching staff</option>
-              </select>
-            </label>
-          )}
           <label className="block sm:col-span-2">
             <span className="block text-xs font-semibold text-slate-600 mb-1">Full name *</span>
             <input className={inp} value={name} onChange={(e) => setName(e.target.value)} autoFocus placeholder="e.g. Mrs. Kavya R" />
           </label>
-          {kind === 'teaching' ? (
+          {kind === 'non-teaching' ? (
+            <label className="block sm:col-span-2">
+              <span className="block text-xs font-semibold text-slate-600 mb-1">Work type *</span>
+              <select className={inp} value={category} onChange={(e) => setCategory(e.target.value)}>
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </label>
+          ) : (
             <>
               <label className="block">
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Employee ID *</span>
                 <input className={inp} value={employeeId} onChange={(e) => setEmployeeId(e.target.value)} placeholder="e.g. EMP-101" />
               </label>
-              <label className="block">
-                <span className="block text-xs font-semibold text-slate-600 mb-1">Department *</span>
-                <select className={inp} value={deptId} onChange={(e) => setDeptId(e.target.value)}>
-                  {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className="block text-xs font-semibold text-slate-600 mb-1">Designation</span>
-                <select className={inp} value={designation} onChange={(e) => setDesignation(e.target.value)}>
-                  {designations.map((d) => <option key={d} value={d}>{d}</option>)}
-                </select>
-              </label>
+              {kind === 'teaching' && (
+                <label className="block">
+                  <span className="block text-xs font-semibold text-slate-600 mb-1">Designation</span>
+                  <select className={inp} value={designation} onChange={(e) => setDesignation(e.target.value)}>
+                    {designations.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </label>
+              )}
               <label className="block">
                 <span className="block text-xs font-semibold text-slate-600 mb-1">Qualification</span>
                 <input className={inp} value={qualification} onChange={(e) => setQualification(e.target.value)} placeholder="M.Sc, B.Ed" />
@@ -828,13 +855,6 @@ const AddRealStaffModal: React.FC<{
                 <input className={inp} type="number" min={0} value={experience} onChange={(e) => setExperience(e.target.value)} />
               </label>
             </>
-          ) : (
-            <label className="block sm:col-span-2">
-              <span className="block text-xs font-semibold text-slate-600 mb-1">Department / Category *</span>
-              <select className={inp} value={category} onChange={(e) => setCategory(e.target.value)}>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
           )}
           <label className="block">
             <span className="block text-xs font-semibold text-slate-600 mb-1">Mobile</span>
@@ -850,7 +870,7 @@ const AddRealStaffModal: React.FC<{
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl border border-[#ded9cf] text-sm font-semibold text-slate-700">Cancel</button>
             <button type="submit" disabled={busy} className="px-4 py-2 rounded-xl bg-[#a3161b] disabled:opacity-60 text-white text-sm font-semibold hover:bg-[#8f1218]">
-              {busy ? 'Saving…' : 'Add staff'}
+              {busy ? 'Saving…' : kind === 'hod' ? 'Add HOD' : 'Add staff'}
             </button>
           </div>
         </div>

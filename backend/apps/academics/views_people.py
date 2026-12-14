@@ -16,6 +16,7 @@ from apps.academics.models import (
     Batch,
     ClassRoom,
     LectureSession,
+    NonTeachingProfile,
     Section,
     StaffAttendance,
     StudentDocument,
@@ -45,7 +46,8 @@ CATEGORY_TO_ROLE = {
 }
 NON_TEACHING_ROLES = ("NON_TEACHING_STAFF", "FLOOR_ATTENDER", "WARDEN", "HEAD_WARDEN", "GATE_STAFF")
 
-TEACHER_DESIGNATIONS = ["Professor & HOD", "Senior Faculty", "Faculty", "Lab Faculty"]
+HOD_DESIGNATION = "Professor & HOD"
+TEACHER_DESIGNATIONS = [HOD_DESIGNATION, "Senior Faculty", "Faculty", "Lab Faculty"]
 REQUIRED_DEPARTMENTS = [
     ("Physics Department", "PHY"),
     ("Chemistry Department", "CHEM"),
@@ -76,6 +78,41 @@ COMPETITIVE_EXAM_TYPES = ("NEET Test", "JEE Test", "KCET Test")
 # ---------------------------------------------------------------------------
 
 
+def _free_username(base: str) -> str:
+    """``base``, or ``base2``, ``base3``... when that login already exists."""
+    base = base.strip().lower()[:100]
+    candidate, n = base, 1
+    while User.objects.filter(username=candidate).exists():
+        n += 1
+        candidate = f"{base}{n}"
+    return candidate
+
+
+def _department_has_hod(dept: Department) -> bool:
+    return bool(dept.hod_user_id) or TeacherProfile.objects.filter(department_id=dept.id, is_hod=True).exists()
+
+
+def _department_for_new_staff(request, department_id: str) -> tuple[Department | None, Response | None]:
+    """Lock the department a person is being added to, and check this user may add people there."""
+    dept = Department.objects.select_for_update().filter(id=department_id).first()
+    if not dept:
+        return None, Response({"error": "Department not found."}, status=status.HTTP_400_BAD_REQUEST)
+    role = request.user.role
+    if (role != "ADMIN" and dept.branch_id != request.user.branch_id) or (
+        role == "HOD" and resolve_hod_department_id(request.user) != dept.id
+    ):
+        return None, Response(
+            {"error": "You can add staff only to your own department."}, status=status.HTTP_403_FORBIDDEN
+        )
+    return dept, None
+
+
+def _hod_needed() -> Response:
+    return Response(
+        {"error": "Add the HOD of this department first, then add its staff."}, status=status.HTTP_409_CONFLICT
+    )
+
+
 class StaffCategoriesView(APIView):
     permission_classes = (IsAuthenticated,)
 
@@ -100,7 +137,7 @@ class StaffListCreateView(APIView):
 
         today_att = StaffAttendance.objects.filter(user_id=OuterRef("id"), date=today).values("status")[:1]
         qs = (
-            User.objects.select_related("branch")
+            User.objects.select_related("branch", "non_teaching_profile__department")
             .filter(branch_id=branch_id, role__in=[role_filter] if role_filter else NON_TEACHING_ROLES)
             .annotate(att_status=Subquery(today_att))
             .order_by("role", "name")
@@ -115,9 +152,19 @@ class StaffListCreateView(APIView):
                 | Q(phone__icontains=search)
             )
 
+        hod_dept_id = resolve_hod_department_id(request.user)
+        if hod_dept_id:
+            qs = qs.filter(non_teaching_profile__department_id=hod_dept_id)
+
+        def department_of(u: User) -> Department | None:
+            profile = getattr(u, "non_teaching_profile", None)
+            return profile.department if profile else None
+
         staff_members = [
             {
                 "id": u.id,
+                "department_id": dept.id if (dept := department_of(u)) else None,
+                "department_name": dept.name if dept else None,
                 "branch_id": u.branch_id,
                 "role": u.role,
                 "staff_category": u.staff_category,
@@ -163,20 +210,33 @@ class StaffListCreateView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        final_username = username or (email.split("@")[0] if email else name.lower().replace(" ", "."))
+        if username and User.objects.filter(username=username.lower()).exists():
+            return Response({"error": "This username is already taken."}, status=status.HTTP_409_CONFLICT)
+        final_username = username or _free_username(email.split("@")[0] if email else name.replace(" ", "."))
         generated_pw = not (password and str(password).strip())
         raw_pw = secrets.token_urlsafe(9) if generated_pw else str(password).strip()
-        user = User.objects.create_user(
-            username=final_username,
-            password=raw_pw,
-            branch_id=data.get("branch_id") or request.user.branch_id or _default_branch_id(),
-            role=role,
-            staff_category=staff_category,
-            email=email,
-            name=name,
-            phone=phone,
-            is_active=True,
-        )
+        with transaction.atomic():
+            dept = None
+            if data.get("department_id"):
+                dept, refused = _department_for_new_staff(request, data["department_id"])
+                if refused:
+                    return refused
+                if not _department_has_hod(dept):
+                    return _hod_needed()
+            branch_id = dept.branch_id if dept else data.get("branch_id") or request.user.branch_id
+            user = User.objects.create_user(
+                username=final_username,
+                password=raw_pw,
+                branch_id=branch_id or _default_branch_id(),
+                role=role,
+                staff_category=staff_category,
+                email=email,
+                name=name,
+                phone=phone,
+                is_active=True,
+            )
+            if dept:
+                NonTeachingProfile.objects.create(user=user, department=dept)
         log_audit(request, "STAFF_REGISTERED", "users", user.id, {"name": name, "role": role, "staff_category": staff_category, "email": email})
         return Response(
             {
@@ -356,10 +416,18 @@ class TeacherDepartmentsView(APIView):
             qs = Department.objects.filter(id=hod_dept_id)
         else:
             qs = Department.objects.filter(Q(branch_id=branch_id) | Q(branch__isnull=True)).order_by("name")
+        qs = qs.select_related("hod_user")
         return Response(
             {
                 "departments": [
-                    {"id": d.id, "branch_id": d.branch_id, "name": d.name, "code": d.code, "hod_user_id": d.hod_user_id}
+                    {
+                        "id": d.id,
+                        "branch_id": d.branch_id,
+                        "name": d.name,
+                        "code": d.code,
+                        "hod_user_id": d.hod_user_id,
+                        "hod_name": d.hod_user.name if d.hod_user else None,
+                    }
                     for d in qs
                 ]
             }
@@ -590,7 +658,10 @@ class TeacherListCreateView(APIView):
         name = (data.get("name") or "").strip()
         employee_id = (data.get("employee_id") or "").strip()
         department_id = data.get("department_id")
-        designation = data.get("designation") or "Faculty"
+        as_hod = data.get("is_hod") in (True, 1, "true", "1")
+        designation = HOD_DESIGNATION if as_hod else data.get("designation") or "Faculty"
+        if as_hod and request.user.role not in ("ADMIN", "PRINCIPAL"):
+            return Response({"error": "Only the admin or principal can add an HOD."}, status=status.HTTP_403_FORBIDDEN)
         if not name or not employee_id or not department_id:
             return Response(
                 {"error": "Name, employee ID, and department are required."},
@@ -604,15 +675,27 @@ class TeacherListCreateView(APIView):
 
         email = (data.get("email") or "").strip() or None
         phone = data.get("phone") or ""
-        username = email.split("@")[0] if email else employee_id.lower()
+        if designation == HOD_DESIGNATION and not as_hod:
+            return Response({"error": "Use 'Add HOD' to add the head of a department."}, status=status.HTTP_400_BAD_REQUEST)
+        if TeacherProfile.objects.filter(employee_id=employee_id).exists():
+            return Response({"error": f"Employee ID {employee_id} is already used."}, status=status.HTTP_409_CONFLICT)
         generated_pw = not (data.get("password") and str(data.get("password")).strip())
         raw_pw = secrets.token_urlsafe(9) if generated_pw else str(data.get("password")).strip()
         with transaction.atomic():
+            # The row lock makes two people pressing "Add HOD" at once end with one HOD, not two.
+            dept, refused = _department_for_new_staff(request, department_id)
+            if refused:
+                return refused
+            has_hod = _department_has_hod(dept)
+            if as_hod and has_hod:
+                return Response({"error": "This department already has an HOD."}, status=status.HTTP_409_CONFLICT)
+            if not as_hod and not has_hod:
+                return _hod_needed()
             user = User.objects.create_user(
-                username=username,
+                username=_free_username(email.split("@")[0] if email else employee_id),
                 password=raw_pw,
-                branch_id=data.get("branch_id") or request.user.branch_id or _default_branch_id(),
-                role="TEACHER",
+                branch_id=dept.branch_id,
+                role="HOD" if as_hod else "TEACHER",
                 email=email,
                 name=name,
                 phone=phone,
@@ -620,14 +703,18 @@ class TeacherListCreateView(APIView):
             )
             tp = TeacherProfile.objects.create(
                 user=user,
-                department_id=department_id,
+                department=dept,
                 employee_id=employee_id,
                 designation=designation,
                 qualification=data.get("qualification") or "",
                 specialization=data.get("specialization") or "",
                 experience_years=int(data.get("experience_years") or 0),
+                is_hod=as_hod,
             )
-        log_audit(request, "TEACHER_CREATED", "teacher_profiles", tp.id, {"name": name, "employee_id": employee_id, "department_id": department_id})
+            if as_hod:
+                dept.hod_user = user
+                dept.save(update_fields=["hod_user"])
+        log_audit(request, "TEACHER_CREATED", "teacher_profiles", tp.id, {"name": name, "employee_id": employee_id, "department_id": department_id, "is_hod": as_hod})
         return Response(
             {
                 "success": True,
@@ -710,6 +797,8 @@ class TeacherDetailView(APIView):
                 {"error": f"Invalid designation. Allowed: {', '.join(TEACHER_DESIGNATIONS)}"},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if designation == HOD_DESIGNATION and designation != tp.designation and not tp.is_hod:
+            return Response({"error": "Use 'Add HOD' to add the head of a department."}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
             u = tp.user
             if data.get("name") is not None:
