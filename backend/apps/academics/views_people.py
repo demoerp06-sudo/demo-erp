@@ -925,6 +925,75 @@ class StudentMeProfileView(APIView):
         return Response({"profile": _serialize_student_detail(sp)})
 
 
+def create_student(request, data) -> Response:
+    """Create a student login and profile (used by POST /students and by admitting an application)."""
+    required = ("name", "register_number", "parent_name", "parent_phone", "class_id", "section_id", "batch_id")
+    if not all(data.get(k) for k in required):
+        return Response(
+            {"error": "name, register_number, parent_name, parent_phone, class_id, section_id and batch_id are required."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if StudentProfile.objects.filter(register_number=data["register_number"]).exists():
+        return Response({"error": "A student with this register number already exists."}, status=status.HTTP_409_CONFLICT)
+
+    user_username = (data.get("username") or f"student_{data['register_number']}").lower()
+    if User.objects.filter(username=user_username).exists():
+        return Response({"error": "Username already exists for this student."}, status=status.HTTP_409_CONFLICT)
+
+    branch_id = data.get("branch_id") or request.user.branch_id
+    generated_pw = not (data.get("password") and str(data.get("password")).strip())
+    raw_pw = secrets.token_urlsafe(9) if generated_pw else str(data.get("password")).strip()
+    with transaction.atomic():
+        user = User.objects.create_user(
+            username=user_username,
+            password=raw_pw,
+            branch_id=branch_id,
+            role="STUDENT",
+            name=data["name"],
+            email=data.get("email") or None,
+            phone=data.get("phone") or None,
+            avatar_url=data.get("photo_url") or None,
+            is_active=True,
+        )
+        sp = StudentProfile.objects.create(
+            user=user,
+            branch_id=branch_id,
+            register_number=data["register_number"],
+            name=data["name"],
+            photo_url=data.get("photo_url") or None,
+            date_of_birth=data.get("date_of_birth") or None,
+            gender=data.get("gender") or None,
+            phone=data.get("phone") or None,
+            email=data.get("email") or None,
+            address=data.get("address") or None,
+            parent_name=data["parent_name"],
+            parent_phone=data["parent_phone"],
+            parent_email=data.get("parent_email") or None,
+            class_ref_id=data["class_id"],
+            section_id=data["section_id"],
+            batch_id=data["batch_id"],
+            is_hostelite=bool(data.get("is_hostelite")),
+            category=data.get("category") or None,
+            sslc_result=data.get("sslc_result") or None,
+            residence_status=data.get("residence_status") or "NON_RESIDENT",
+            admission_type=data.get("admission_type") or "1ST_PU",
+            is_active=True,
+        )
+    log_audit(request, "STUDENT_CREATED", "student_profiles", sp.id, {"name": sp.name, "register_number": sp.register_number})
+    return Response({"success": True, "id": sp.id, "message": "Student created successfully.", "username": user.username, "temporaryPassword": raw_pw if generated_pw else None}, status=status.HTTP_201_CREATED)
+
+
+def _teacher_section_ids(user) -> set[str]:
+    """Sections a teacher teaches: their assignments plus their timetable (what the teacher screens show)."""
+    ids = set(
+        TeacherAssignment.objects.filter(teacher__user_id=user.id, section_id__isnull=False).values_list(
+            "section_id", flat=True
+        )
+    )
+    ids.update(TimetableEntry.objects.filter(teacher__user_id=user.id).values_list("section_id", flat=True))
+    return ids
+
+
 class StudentListCreateView(APIView):
     def get_permissions(self):
         if self.request.method == "POST":
@@ -933,6 +1002,13 @@ class StudentListCreateView(APIView):
 
     @extend_schema(responses={"200": serializers.DictField()}, tags=["students"])
     def get(self, request):
+        role = request.user.role
+        if role in ("STUDENT", "PARENT"):
+            # The roster holds every student's phone and residence; students and parents use /students/me/profile.
+            return Response(
+                {"error": "Students and parents cannot view the student list."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         branch_id = request.query_params.get("branch_id") or request.user.branch_id
         qs = (
             StudentProfile.objects.select_related(
@@ -941,6 +1017,8 @@ class StudentListCreateView(APIView):
             .filter(branch_id=branch_id)
             .order_by("name")
         )
+        if role == "TEACHER":
+            qs = qs.filter(section_id__in=_teacher_section_ids(request.user))
         for qp, field in (
             ("class_id", "class_ref_id"),
             ("section_id", "section_id"),
@@ -987,61 +1065,7 @@ class StudentListCreateView(APIView):
 
     @extend_schema(responses={"201": serializers.DictField()}, tags=["students"])
     def post(self, request):
-        data = request.data or {}
-        required = ("name", "register_number", "parent_name", "parent_phone", "class_id", "section_id", "batch_id")
-        if not all(data.get(k) for k in required):
-            return Response(
-                {"error": "name, register_number, parent_name, parent_phone, class_id, section_id and batch_id are required."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        if StudentProfile.objects.filter(register_number=data["register_number"]).exists():
-            return Response({"error": "A student with this register number already exists."}, status=status.HTTP_409_CONFLICT)
-
-        user_username = (data.get("username") or f"student_{data['register_number']}").lower()
-        if User.objects.filter(username=user_username).exists():
-            return Response({"error": "Username already exists for this student."}, status=status.HTTP_409_CONFLICT)
-
-        branch_id = data.get("branch_id") or request.user.branch_id
-        generated_pw = not (data.get("password") and str(data.get("password")).strip())
-        raw_pw = secrets.token_urlsafe(9) if generated_pw else str(data.get("password")).strip()
-        with transaction.atomic():
-            user = User.objects.create_user(
-                username=user_username,
-                password=raw_pw,
-                branch_id=branch_id,
-                role="STUDENT",
-                name=data["name"],
-                email=data.get("email") or None,
-                phone=data.get("phone") or None,
-                avatar_url=data.get("photo_url") or None,
-                is_active=True,
-            )
-            sp = StudentProfile.objects.create(
-                user=user,
-                branch_id=branch_id,
-                register_number=data["register_number"],
-                name=data["name"],
-                photo_url=data.get("photo_url") or None,
-                date_of_birth=data.get("date_of_birth") or None,
-                gender=data.get("gender") or None,
-                phone=data.get("phone") or None,
-                email=data.get("email") or None,
-                address=data.get("address") or None,
-                parent_name=data["parent_name"],
-                parent_phone=data["parent_phone"],
-                parent_email=data.get("parent_email") or None,
-                class_ref_id=data["class_id"],
-                section_id=data["section_id"],
-                batch_id=data["batch_id"],
-                is_hostelite=bool(data.get("is_hostelite")),
-                category=data.get("category") or None,
-                sslc_result=data.get("sslc_result") or None,
-                residence_status=data.get("residence_status") or "NON_RESIDENT",
-                admission_type=data.get("admission_type") or "1ST_PU",
-                is_active=True,
-            )
-        log_audit(request, "STUDENT_CREATED", "student_profiles", sp.id, {"name": sp.name, "register_number": sp.register_number})
-        return Response({"success": True, "id": sp.id, "message": "Student created successfully.", "username": user.username, "temporaryPassword": raw_pw if generated_pw else None}, status=status.HTTP_201_CREATED)
+        return create_student(request, request.data or {})
 
 
 class StudentDetailView(APIView):

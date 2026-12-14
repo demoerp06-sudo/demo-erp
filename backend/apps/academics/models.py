@@ -802,3 +802,55 @@ class TimetableDraftEntry(StringIdModel):
             models.Index(fields=["draft", "teacher"], name="idx_draft_entries_teacher"),
             models.Index(fields=["draft", "class_ref", "section"], name="idx_draft_entries_class"),
         ]
+
+
+class AdmissionApplication(TimestampedModel):
+    """An applicant moving through admission, from first enquiry until admitted (or rejected)."""
+
+    class Stage(models.TextChoices):
+        ENQUIRY = "ENQUIRY", "Enquiry"
+        APPLIED = "APPLIED", "Applied"
+        DOCUMENTS_VERIFIED = "DOCUMENTS_VERIFIED", "Documents verified"
+        SEAT_OFFERED = "SEAT_OFFERED", "Seat offered"
+        FEE_PAID = "FEE_PAID", "Fee paid"
+        ADMITTED = "ADMITTED", "Admitted"
+        REJECTED = "REJECTED", "Rejected"
+
+    branch = models.ForeignKey(
+        "core.Branch", on_delete=models.CASCADE, related_name="admission_applications", db_column="branch_id"
+    )
+    name = models.CharField(max_length=255)
+    gender = models.CharField(max_length=16, null=True, blank=True)
+    phone = models.CharField(max_length=32, null=True, blank=True)
+    parent_name = models.CharField(max_length=255)
+    parent_phone = models.CharField(max_length=32)
+    sslc_result = models.CharField(max_length=64, null=True, blank=True)
+    previous_school = models.CharField(max_length=255, null=True, blank=True)
+    admission_type = models.CharField(
+        max_length=32, choices=StudentProfile.AdmissionType.choices, default=StudentProfile.AdmissionType.FIRST_PU
+    )
+    stream = models.CharField(max_length=64, null=True, blank=True)
+    wants_hostel = models.BooleanField(default=False)
+    stage = models.CharField(max_length=32, choices=Stage.choices, default=Stage.ENQUIRY)
+    note = models.TextField(null=True, blank=True)
+    student = models.OneToOneField(
+        StudentProfile,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="admission_application",
+        db_column="student_id",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="admission_applications_created",
+        db_column="created_by",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "admission_applications"
+        indexes = [models.Index(fields=["branch", "stage"], name="idx_admission_branch_stage")]

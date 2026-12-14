@@ -1,6 +1,8 @@
 """Academics, staff, teachers, students, lectures, substitutions, and timetable URLs."""
 from django.urls import path
 
+from apps.academics.views_admissions import AdmissionAdmitView, AdmissionDetailView, AdmissionListCreateView
+
 from apps.academics.views_core import (
     BatchDetailView,
     BatchListCreateView,
@@ -119,6 +121,9 @@ urlpatterns = [
     path("students/<str:student_id>/marks/<str:category>", StudentMarksListView.as_view()),
     path("students/<str:student_id>", StudentDetailView.as_view()),
     path("students", StudentListCreateView.as_view()),
+    path("admissions", AdmissionListCreateView.as_view()),
+    path("admissions/<str:application_id>", AdmissionDetailView.as_view()),
+    path("admissions/<str:application_id>/admit", AdmissionAdmitView.as_view()),
     # Substitutions
     path("substitutions/absence", MarkTeacherAbsenceView.as_view()),
     path("substitutions/center", SubstitutionCenterView.as_view()),

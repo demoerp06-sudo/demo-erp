@@ -762,11 +762,13 @@ class ParentConnectRegisterListView(APIView):
                 talk=Sum("duration_seconds"), cnt=Count("id", filter=~Q(status="ringing"))
             )
         }
+        branch_id = request.query_params.get("branch_id") or request.user.branch_id
+        qs = StudentProfile.objects.select_related("user", "class_ref", "section").filter(is_active=True)
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
         students = []
         for idx, sp in enumerate(
-            StudentProfile.objects.select_related("user", "class_ref", "section")
-            .filter(is_active=True)
-            .order_by("register_number", "id"),
+            qs.order_by("register_number", "id"),
             start=1,
         ):
             cls_name = sp.class_ref.name if sp.class_ref else ""
