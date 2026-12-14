@@ -104,7 +104,7 @@ class BranchMetaView(APIView):
         sections = [
             {
                 "id": s.id,
-                "class_id": s.class_id,
+                "class_id": s.class_ref_id,
                 "name": s.name,
                 "default_batch_id": s.default_batch_id,
                 "room_id": s.room_id,

@@ -420,3 +420,11 @@ def test_admission_roles_and_branch_isolation(campus, api):
     assert other.get(f"/api/admissions/{app_id}").status_code == 404
     assert other.patch(f"/api/admissions/{app_id}", {"stage": "REJECTED"}, format="json").status_code == 404
     assert other.delete(f"/api/admissions/{app_id}").status_code == 404
+
+
+def test_branch_meta_lists_sections_with_their_class(campus, api):
+    # Create Test, Outpass and the Timetable Generator fill their dropdowns from this; it crashed once a section existed.
+    res = api(campus.teachers[0].user).get(f"/api/branches/{campus.branch.id}/meta")
+    assert res.status_code == 200
+    assert {(s["id"], s["class_id"]) for s in res.data["sections"]} == {("sec-a", campus.klass.id), ("sec-b", campus.klass.id)}
+    assert [c["id"] for c in res.data["classes"]] == [campus.klass.id]
