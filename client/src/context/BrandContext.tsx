@@ -17,8 +17,6 @@ const read = (): Brand => {
 let current: Brand = read();
 
 /** For non-React code (PDF headers etc.). */
-export const brandName = () => current.collegeName;
-export const brandCampus = () => current.campusName;
 
 interface Ctx { brand: Brand; logo: string; logoSm: string; save: (patch: Partial<Brand>) => Promise<void>; reset: () => Promise<void> }
 const BrandCtx = createContext<Ctx | null>(null);

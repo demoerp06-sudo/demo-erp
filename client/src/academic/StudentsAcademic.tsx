@@ -4,7 +4,7 @@ import { useLatestRequest } from './latest';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
-import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
+import { usePS } from './persist';
 import { Avatar, Card, Chip, EditableCard, Empty, PageHead, PhotoBox, PickCard, Pill, StandardIcon, TabBar } from './ui';
 
 interface ApiSection {
@@ -83,13 +83,10 @@ type Nav = { v: 'home' } | { v: 'cls'; clsId: string } | { v: 'sec'; secId: stri
 
 const stdIconId = (name: string) => (/2|ii/i.test(name) ? '12' : /long|lt/i.test(name) ? 'LT' : '11');
 
-export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => void; only?: string[]; staffId?: string }> = ({ onExit, onManage, only, staffId }) => {
+export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => void }> = ({ onExit, onManage }) => {
   const { user, currentBranch } = useAuth();
   const branchId = currentBranch?.id || '';
-  const open = peekOpen('student');
-  const [nav, setNav] = usePS<Nav>('students', 'nav', { v: 'home' }, open ? { v: 'stu', id: open } : undefined);
-  const [via, setVia] = usePS<boolean>('students', 'via', false, open ? true : undefined);
-  useEffect(() => { if (open) doneOpen('student'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [nav, setNav] = usePS<Nav>('students', 'nav', { v: 'home' });
 
   const [classes, setClasses] = useState<ApiClass[]>([]);
   const [batches, setBatches] = useState<ApiBatch[]>([]);
@@ -101,8 +98,6 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
   const isTeacher = user?.role === 'TEACHER';
   const canAdd = ['ADMIN', 'PRINCIPAL', 'HOD'].includes(user?.role || '');
   const canEdit = ['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER'].includes(user?.role || '');
-  void only;
-  void staffId;
 
   const loadBaseLatest = useLatestRequest();
   const loadBase = useCallback(async () => {
@@ -309,10 +304,7 @@ export const StudentsAcademic: React.FC<{ onExit: () => void; onManage?: () => v
   }
 
   const backFromStudent = (sectionId?: string) => {
-    if (via && hasReturn()) {
-      setVia(false);
-      returnBack();
-    } else if (sectionId) {
+    if (sectionId) {
       setNav({ v: 'sec', secId: sectionId });
     } else {
       setNav({ v: 'home' });

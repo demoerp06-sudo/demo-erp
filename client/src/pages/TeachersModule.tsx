@@ -4,7 +4,6 @@ import { showToast } from '../utils/toast';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import {
-  User,
   Users,
   Search,
   Plus,
@@ -14,17 +13,14 @@ import {
   MapPin,
   CheckCircle2,
   AlertCircle,
-  BellRing,
   CheckCheck,
   UserX,
   UserCheck2,
   Filter,
   ArrowRight,
-  ShieldAlert,
   Phone,
   Mail,
   GraduationCap,
-  Sparkles,
   ChevronRight,
   Dna,
   FlaskConical,
@@ -36,7 +32,7 @@ import {
   ScrollText,
   LayoutGrid
 } from 'lucide-react';
-import { IconStaffs, IconTimetable } from '../components/ModuleIcons';
+import { IconStaffs } from '../components/ModuleIcons';
 
 const DEFAULT_DEPTS = [
   { id: 'dept-phy', name: 'Physics Department', code: 'PHY' },
@@ -205,23 +201,10 @@ export const TeachersModule: React.FC = () => {
     try {
       const res = await apiFetch<any>(`/teachers/${tId}`);
       setSelectedTeacherDetail(res);
-    } catch (err: any) {
+    } catch {
+      // Details failed to load: show what the list already knows, never made-up classes.
       const found = teachers.find((t) => t.id === tId);
-      if (found) {
-        setSelectedTeacherDetail({
-          profile: found,
-          assignments: [
-            { class_name: '2 PUC', section_name: 'A', batch_name: 'NEET Batch', subject_name: found.department_name, is_class_teacher: 1 },
-            { class_name: '2 PUC', section_name: 'B', batch_name: 'JEE Batch', subject_name: found.department_name, is_class_teacher: 0 },
-            { class_name: '1 PUC', section_name: 'A', batch_name: 'NEET Batch', subject_name: found.department_name, is_class_teacher: 0 }
-          ],
-          timetable: [
-            { day_of_week: 'Monday', period_number: 1, start_time: '08:45', end_time: '09:30', class_name: '2 PUC', section_name: 'A', room_number: '201', floor: 2 },
-            { day_of_week: 'Monday', period_number: 2, start_time: '09:30', end_time: '10:15', class_name: '2 PUC', section_name: 'B', room_number: '202', floor: 2 },
-            { day_of_week: 'Tuesday', period_number: 3, start_time: '10:30', end_time: '11:15', class_name: '1 PUC', section_name: 'A', room_number: '101', floor: 1 }
-          ]
-        });
-      }
+      if (found) setSelectedTeacherDetail({ profile: found, assignments: [], timetable: [] });
     } finally {
       setDetailLoading(false);
     }

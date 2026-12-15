@@ -4,12 +4,8 @@ import { getEdits, saveEdits, uploadPhoto } from './store';
 import { showToast } from '../utils/toast';
 import { ArrowLeft, ChevronRight, X } from 'lucide-react';
 import { useBrand } from '../context/BrandContext';
-import type { SubjectName } from './sampleData';
 
 export const GREEN = '#2e9e62';
-export const RED = '#d64545';
-export const AMBER = '#e6b23a';
-export const GREY = '#cfd4dc';
 export const MAROON = '#a3161b';
 
 // ---------- avatar: the person's own uploaded photo, otherwise their initials (never a made-up face) ----------
@@ -161,93 +157,6 @@ export const Bar: React.FC<{ value: number; color?: string; h?: string }> = ({ v
   </div>
 );
 
-export const Stacked: React.FC<{ parts: { v: number; color: string }[] }> = ({ parts }) => {
-  const total = parts.reduce((a, p) => a + p.v, 0) || 1;
-  return (
-    <div className="flex h-3 w-full rounded-full overflow-hidden bg-slate-100">
-      {parts.map((p, i) => <div key={i} className="h-3" style={{ width: `${(p.v / total) * 100}%`, background: p.color }} />)}
-    </div>
-  );
-};
-
-export const Legend: React.FC<{ items: { label: string; color: string }[] }> = ({ items }) => (
-  <div className="flex flex-wrap gap-x-4 gap-y-1">
-    {items.map((i) => (
-      <span key={i.label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
-        <i className="w-2.5 h-2.5 rounded-sm" style={{ background: i.color }} />{i.label}
-      </span>
-    ))}
-  </div>
-);
-
-// ---------- charts (svg, no library) ----------
-export interface BarDatum { label: string; parts: { v: number; color: string }[]; title?: string; onClick?: () => void }
-export const BarChart: React.FC<{ data: BarDatum[]; max?: number; height?: number; showValues?: boolean }> = ({ data, max, height = 170, showValues }) => {
-  const m = max ?? Math.max(1, ...data.map((d) => d.parts.reduce((a, p) => a + p.v, 0)));
-  return (
-    <div className="overflow-x-auto">
-      <div className="flex items-end gap-1.5 sm:gap-2" style={{ height, minWidth: data.length * 28 }}>
-        {data.map((d, i) => {
-          const total = d.parts.reduce((a, p) => a + p.v, 0);
-          return (
-            <button key={i} onClick={d.onClick} title={d.title || `${d.label}: ${total}`} disabled={!d.onClick}
-              className="group flex-1 min-w-[22px] h-full flex flex-col justify-end items-center gap-1 disabled:cursor-default">
-              {showValues && <span className="text-[10px] text-slate-500">{total}</span>}
-              <div className="w-full max-w-[34px] flex flex-col-reverse rounded-t-md overflow-hidden transition group-hover:opacity-85" style={{ height: `${(total / m) * (height - 36)}px` }}>
-                {d.parts.map((p, k) => <div key={k} style={{ height: `${total ? (p.v / total) * 100 : 0}%`, background: p.color }} />)}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex gap-1.5 sm:gap-2 mt-1.5" style={{ minWidth: data.length * 28 }}>
-        {data.map((d, i) => <span key={i} className="flex-1 min-w-[22px] text-center text-[9px] sm:text-[10px] text-slate-500 truncate">{d.label}</span>)}
-      </div>
-    </div>
-  );
-};
-
-export const Donut: React.FC<{ parts: { label: string; v: number; color: string; onClick?: () => void }[]; size?: number; centre?: string; centreSub?: string }> = ({ parts, size = 150, centre, centreSub }) => {
-  const total = parts.reduce((a, p) => a + p.v, 0) || 1; const r = size / 2 - 12; const c = 2 * Math.PI * r; let off = 0;
-  return (
-    <div className="flex flex-wrap items-center gap-5">
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0 -rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#f1f1f4" strokeWidth={18} />
-        {parts.map((p, i) => {
-          const len = (p.v / total) * c; const el = <circle key={i} cx={size / 2} cy={size / 2} r={r} fill="none" stroke={p.color} strokeWidth={18} strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-off} onClick={p.onClick} style={p.onClick ? { cursor: 'pointer' } : undefined}><title>{`${p.label}: ${p.v}`}</title></circle>; off += len; return el;
-        })}
-        {centre && (
-          <g className="rotate-90" style={{ transformOrigin: 'center' }}>
-            <text x={size / 2} y={size / 2 + 2} textAnchor="middle" className="fill-slate-900" style={{ fontSize: 22, fontWeight: 700 }}>{centre}</text>
-            {centreSub && <text x={size / 2} y={size / 2 + 18} textAnchor="middle" className="fill-slate-400" style={{ fontSize: 10 }}>{centreSub}</text>}
-          </g>
-        )}
-      </svg>
-      <ul className="space-y-1.5 text-xs">
-        {parts.map((p) => (
-          <li key={p.label}>
-            <button type="button" disabled={!p.onClick} onClick={p.onClick} className={`flex items-center gap-2 text-slate-700 rounded-lg px-1.5 py-0.5 -mx-1.5 ${p.onClick ? 'hover:bg-[#fff6f4] cursor-pointer' : 'cursor-default'}`}><i className="w-2.5 h-2.5 rounded-sm" style={{ background: p.color }} />{p.label}<b className="ml-1 text-slate-900">{p.v}</b>{p.onClick && <span className="text-[10px] text-[#a3161b] font-semibold">View</span>}</button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-};
-
-export const LineChart: React.FC<{ points: { label: string; v: number }[]; height?: number; color?: string; max?: number }> = ({ points, height = 140, color = MAROON, max = 100 }) => {
-  const w = 900; const pad = 26; const step = (w - pad * 2) / Math.max(1, points.length - 1);
-  const y = (v: number) => height - pad - (v / max) * (height - pad * 2);
-  const d = points.map((p, i) => `${i ? 'L' : 'M'}${pad + i * step},${y(p.v)}`).join(' ');
-  return (
-    <svg viewBox={`0 0 ${w} ${height}`} className="w-full" style={{ maxHeight: height * 1.35 }}>
-      {[0, 25, 50, 75, 100].map((g) => <line key={g} x1={pad} x2={w - pad} y1={y((g / 100) * max)} y2={y((g / 100) * max)} stroke="#f0ebe4" />)}
-      <path d={d} fill="none" stroke={color} strokeWidth={2.5} strokeLinejoin="round" />
-      {points.map((p, i) => <circle key={i} cx={pad + i * step} cy={y(p.v)} r={3.5} fill="#fff" stroke={color} strokeWidth={2}><title>{`${p.label}: ${p.v}`}</title></circle>)}
-      {points.map((p, i) => (i % Math.ceil(points.length / 8) === 0 ? <text key={i} x={pad + i * step} y={height - 5} textAnchor="middle" fontSize="11" fill="#94a3b8">{p.label}</text> : null))}
-    </svg>
-  );
-};
-
 // ---------- icons ----------
 const OL = '#2B2D42';
 const Tile: React.FC<{ bg: string; children: React.ReactNode; className?: string }> = ({ bg, children, className = 'w-16 h-16' }) => (
@@ -260,7 +169,7 @@ const Glyph: React.FC<{ t: string; bg: string; fs?: number; className?: string }
   <Tile bg={bg} className={className}><text x="32" y="43" textAnchor="middle" stroke="none" fill="#fff" fontSize={fs} fontWeight={700} fontFamily="Poppins, Inter, sans-serif">{t}</text></Tile>
 );
 
-export const SubjectIcon: React.FC<{ subject: SubjectName | string; className?: string }> = ({ subject, className = 'w-16 h-16' }) => {
+export const SubjectIcon: React.FC<{ subject: string; className?: string }> = ({ subject, className = 'w-16 h-16' }) => {
   switch (subject) {
     case 'Physics':
       return (<Tile bg="#fbe3d6" className={className}><ellipse cx="32" cy="32" rx="20" ry="8" stroke="#a3161b" /><ellipse cx="32" cy="32" rx="20" ry="8" transform="rotate(60 32 32)" stroke="#c28535" /><ellipse cx="32" cy="32" rx="20" ry="8" transform="rotate(120 32 32)" stroke="#a3161b" /><circle cx="32" cy="32" r="4" fill="#c28535" /></Tile>);
@@ -396,52 +305,3 @@ export const EditableCard: React.FC<{ id: string; title: string; fields: Field[]
     </Card>
   );
 };
-
-// ---------- chapter icons (line pictograms, one per chapter topic) ----------
-const P = ({ d }: { d: string }) => <path d={d} />;
-const CH: Record<string, React.ReactNode> = {
-  chart: <><P d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></>,
-  target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.5" /></>,
-  bolt: <P d="M13 2 4 14h7l-1 8 9-12h-7z" />,
-  gear: <><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" /></>,
-  planet: <><circle cx="12" cy="12" r="5" /><ellipse cx="12" cy="12" rx="10" ry="3.5" transform="rotate(-20 12 12)" /></>,
-  flame: <P d="M12 22c4 0 7-3 7-7 0-4-3-6-4-10-3 2-4 5-4 7-1-1-2-2-2-4-3 2-4 5-4 7 0 4 3 7 7 7z" />,
-  bulb: <><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 3 1 3h6s0-2 1-3a6 6 0 0 0-4-10z" /></>,
-  atom: <><ellipse cx="12" cy="12" rx="10" ry="4" /><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)" /><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)" /></>,
-  link: <><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1" /></>,
-  scale: <><path d="M12 3v18M5 21h14M4 7h16M4 7l-2 6a3 3 0 0 0 6 0zM20 7l-2 6a3 3 0 0 0 6 0z" /></>,
-  hex: <><path d="M12 2 21 7v10l-9 5-9-5V7z" /><path d="M12 8l4 2.3v4.4L12 17l-4-2.3v-4.4z" /></>,
-  battery: <><rect x="2" y="7" width="18" height="10" rx="2" /><path d="M22 10v4M7 10v4M11 10v4" /></>,
-  venn: <><circle cx="9" cy="12" r="6" /><circle cx="15" cy="12" r="6" /></>,
-  triangle: <><path d="M3 20 12 4l9 16zM3 20h18" /><path d="M8 20a4 4 0 0 1 1-2.5" /></>,
-  dots: <><circle cx="5" cy="19" r="1.5" /><circle cx="10" cy="14" r="1.5" /><circle cx="15" cy="9" r="1.5" /><circle cx="20" cy="4" r="1.5" /></>,
-  arrow: <P d="M3 12h16M13 6l6 6-6 6" />,
-  curve: <><path d="M3 20 21 20M3 20V3" /><path d="M5 17c4 0 5-12 9-12s3 9 7 9" /></>,
-  integral: <><path d="M14 3c-3 0-3 2-3 5v8c0 3 0 5-3 5" /><path d="M16 8h2M6 16h2" /></>,
-  dice: <><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8.5" cy="8.5" r="1" /><circle cx="15.5" cy="15.5" r="1" /><circle cx="12" cy="12" r="1" /></>,
-  cell: <><circle cx="12" cy="12" r="9" /><circle cx="10" cy="11" r="3" /><circle cx="16" cy="15" r="1.2" /></>,
-  leaf: <><path d="M4 20C4 10 10 4 20 4c0 10-6 16-16 16z" /><path d="M4 20 14 10" /></>,
-  fish: <><path d="M3 12c4-6 11-6 15 0-4 6-11 6-15 0zM18 12l4-4v8z" /><circle cx="8" cy="11" r=".8" /></>,
-  dna: <><path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12M8.5 8h7M8.5 16h7" /></>,
-  heart: <P d="M12 21s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 6-8 11-8 11z" />,
-  globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>,
-  flask: <><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3" /></>,
-  steps: <P d="M3 20h5v-5h5v-5h5V5h3" />,
-  bin: <><path d="M5 4h4v6H5zM11 4h2v6h-2zM15 14h4v6h-4zM5 14h6v6H5z" /></>,
-  code: <P d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />,
-  layers: <><path d="M12 3 2 8l10 5 10-5zM2 13l10 5 10-5M2 17.5l10 5 10-5" /></>,
-  toggle: <><rect x="2" y="7" width="20" height="10" rx="5" /><circle cx="16" cy="12" r="3" /></>,
-  nodes: <><circle cx="12" cy="5" r="2.5" /><circle cx="5" cy="19" r="2.5" /><circle cx="19" cy="19" r="2.5" /><path d="M11 7.5 6 16.5M13 7.5l5 9M7.5 19h9" /></>,
-  db: <><ellipse cx="12" cy="6" rx="8" ry="3" /><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>,
-  flow: <><rect x="9" y="2" width="6" height="5" rx="1" /><rect x="2" y="17" width="6" height="5" rx="1" /><rect x="16" y="17" width="6" height="5" rx="1" /><path d="M12 7v5M5 17v-5h14v5" /></>,
-};
-const CH_MAP: Record<string, string> = {
-  'Kinematics': 'chart', 'Laws of Motion': 'target', 'Work Energy Power': 'bolt', 'Rotational Motion': 'gear', 'Gravitation': 'planet', 'Thermodynamics': 'flame', 'Electrostatics': 'bolt', 'Current Electricity': 'bulb',
-  'Mole Concept': 'scale', 'Atomic Structure': 'atom', 'Chemical Bonding': 'link', 'Equilibrium': 'scale', 'Organic Basics': 'hex', 'Hydrocarbons': 'hex', 'Electrochemistry': 'battery',
-  'Sets & Relations': 'venn', 'Trigonometry': 'triangle', 'Complex Numbers': 'dots', 'Sequences': 'steps', 'Limits': 'arrow', 'Derivatives': 'curve', 'Integrals': 'integral', 'Probability': 'dice',
-  'Cell Biology': 'cell', 'Plant Kingdom': 'leaf', 'Animal Kingdom': 'fish', 'Genetics': 'dna', 'Human Physiology': 'heart', 'Ecology': 'globe', 'Biotechnology': 'flask', 'Evolution': 'steps',
-  'Number Systems': 'bin', 'Python Basics': 'code', 'Data Structures': 'layers', 'Boolean Logic': 'toggle', 'Networking': 'nodes', 'Databases': 'db', 'Algorithms': 'flow', 'Web Basics': 'globe',
-};
-export const ChapterIcon: React.FC<{ chapter: string; className?: string }> = ({ chapter, className = 'w-9 h-9' }) => (
-  <svg viewBox="0 0 24 24" className={`${className} shrink-0`} fill="none" stroke="#d6336c" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">{CH[CH_MAP[chapter] || 'target']}</svg>
-);

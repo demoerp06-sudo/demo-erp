@@ -1,4 +1,3 @@
-import { accountStaff } from '../academic/sampleData';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { apiFetch, setCsrfToken } from '../services/api';
 
@@ -32,7 +31,6 @@ export interface User {
   teacher_id?: string;
   student_id?: string;
   actualRole?: UserRole;   // the login's real role (the screens use ADMIN for every staff account)
-  staffId?: string;        // the person in the staff list this login belongs to
 }
 
 export interface Branch {
@@ -170,7 +168,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider
       value={{
-        user: user && user.role !== 'STUDENT' && user.role !== 'PARENT' ? (() => { const st = accountStaff(user.email, user.role); return { ...user, name: st?.name || user.name, staffId: st?.id }; })() : user,
+        user,
         branches,
         currentBranch,
         isLoading,

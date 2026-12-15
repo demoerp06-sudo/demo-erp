@@ -1,7 +1,7 @@
 import React from 'react';
 import { PhotoBox } from '../academic/ui';
 import { useAuth } from '../context/AuthContext';
-import { UserCircle, Mail, Phone, Building2, Briefcase } from 'lucide-react';
+import { Mail, Phone, Building2, Briefcase } from 'lucide-react';
 
 const ROLE_LABELS: Record<string, string> = {
   FLOOR_ATTENDER: 'Floor In-Charge',

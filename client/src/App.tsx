@@ -13,7 +13,6 @@ import { ArrowLeft } from 'lucide-react';
 import { StudentsAcademic } from './academic/StudentsAcademic';
 import { ClassesAcademic } from './academic/ClassesAcademic';
 import { StaffsAcademic } from './academic/StaffsAcademic';
-import { sectionsFor as scopedSections, deptOfHod } from './academic/scope';
 import { ScreenBoundary } from './components/ScreenBoundary';
 import { clearAllState, clearTabState } from './academic/persist';
 
@@ -38,13 +37,11 @@ export function App() {
   // Academic overview (icons -> class -> students) for leadership/teaching roles
   const academicRole = !!user && ['ADMIN', 'PRINCIPAL', 'HOD', 'TEACHER', 'EXAM_DEPARTMENT'].includes(user.role);
   const leadRole = !!user && ['ADMIN', 'PRINCIPAL'].includes(user.role);   // sees every department and class
-  const myClasses = scopedSections(user?.role, user?.staffId) || undefined; // HOD / teacher only see their own classes
-  const myDept = user?.role === 'HOD' ? deptOfHod(user?.staffId) : null;
   // tapping a sidebar icon always returns to that module's first page
   const [navNonce, setNavNonce] = useState(0);
   const activeTabRef = useRef(activeTab); activeTabRef.current = activeTab;
   // a sidebar tap starts that module from its first page
-  const selectTab = (tab: string) => { clearTabState(tab); try { sessionStorage.removeItem('mt-return'); } catch { /* ignore */ } setActiveTab(tab); setNavNonce((n) => n + 1); };
+  const selectTab = (tab: string) => { clearTabState(tab); setActiveTab(tab); setNavNonce((n) => n + 1); };
   activeUid.current = user?.id;
 
   // Browser back works like the on-screen back arrow: close what is open, step back one screen, and from the first screen of a module land on the dashboard. One more back leaves the app.
@@ -66,28 +63,6 @@ export function App() {
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // detail pages (faculty / student) opened from another screen, with a way back to the exact spot
-  useEffect(() => {
-    const go = (e: Event) => {
-      const d = (e as CustomEvent).detail as { tab: string; key: string; id: string };
-      const main = document.querySelector('main');
-      try {
-        sessionStorage.setItem('mt-return', JSON.stringify({ tab: activeTabRef.current, scroll: main?.scrollTop || 0 }));
-        sessionStorage.setItem(d.key, d.id);
-      } catch { /* ignore */ }
-      setActiveTab(d.tab); setNavNonce((n) => n + 1);
-    };
-    const back = () => {
-      let r: { tab: string; scroll: number } | null = null;
-      try { r = JSON.parse(sessionStorage.getItem('mt-return') || 'null'); sessionStorage.removeItem('mt-return'); } catch { /* ignore */ }
-      if (!r) return;
-      setActiveTab(r.tab); setNavNonce((n) => n + 1);
-      let n = 0; const t = window.setInterval(() => { const m = document.querySelector('main'); if (m) m.scrollTo({ top: r!.scroll, behavior: 'auto' }); if (++n > 12) window.clearInterval(t); }, 80);
-    };
-    window.addEventListener('mt-goto', go); window.addEventListener('mt-return', back);
-    return () => { window.removeEventListener('mt-goto', go); window.removeEventListener('mt-return', back); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Switching accounts via the role-switcher (or logging in as someone else)
@@ -184,9 +159,9 @@ export function App() {
           {activeTab === 'dashboard-home' ? (
             <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
           ) : activeTab === 'staffs' && (leadRole || user?.role === 'EXAM_DEPARTMENT' || user?.role === 'HOD') ? (
-            <Suspense fallback={<AcademicLoading />}><StaffsAcademic onExit={() => setActiveTab('dashboard-home')} lockDept={myDept || undefined} /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><StaffsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'students' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
+            <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'classes' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ClassesAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'staffs' ? (

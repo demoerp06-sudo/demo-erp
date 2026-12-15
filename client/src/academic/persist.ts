@@ -13,13 +13,3 @@ export function usePS<T>(tab: string, name: string, init: T, force?: T): [T, (v:
 }
 export const clearTabState = (tab: string) => { try { Object.keys(sessionStorage).filter((k) => k.startsWith(`${P}${tab}:`)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ } };
 export const clearAllState = () => { try { Object.keys(sessionStorage).filter((k) => k.startsWith('mt-')).forEach((k) => sessionStorage.removeItem(k)); } catch { /* ignore */ } };
-
-// Jumping to another screen's detail page (faculty or student) and coming back to exactly where you were.
-export type DetailKind = 'staff' | 'student';
-const OPEN: Record<DetailKind, string> = { staff: 'mt-open-staff', student: 'mt-open-student' };
-const TAB: Record<DetailKind, string> = { staff: 'staffs', student: 'students' };
-export const gotoDetail = (kind: DetailKind, id: string) => window.dispatchEvent(new CustomEvent('mt-goto', { detail: { tab: TAB[kind], key: OPEN[kind], id } }));
-export const peekOpen = (kind: DetailKind): string | undefined => { try { return sessionStorage.getItem(OPEN[kind]) || undefined; } catch { return undefined; } };
-export const doneOpen = (kind: DetailKind) => { try { sessionStorage.removeItem(OPEN[kind]); } catch { /* ignore */ } };
-export const hasReturn = () => { try { return !!sessionStorage.getItem('mt-return'); } catch { return false; } };
-export const returnBack = () => window.dispatchEvent(new CustomEvent('mt-return'));

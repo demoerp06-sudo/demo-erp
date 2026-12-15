@@ -5,8 +5,7 @@ import { useLatestRequest } from './latest';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
-import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
-import { pct } from './sampleData';
+import { usePS } from './persist';
 import {
   Avatar, Bar, Card, EditableCard, Empty, GREEN,
   PageHead, PeopleModal, PersonRow, PhotoBox, Pill, StatCard, SubjectIcon, TabBar,
@@ -78,6 +77,7 @@ type Nav =
   | { v: 'dept'; deptId: string; tab?: string }
   | { v: 'staff'; kind: 'teaching' | 'non-teaching'; id: string; tab?: string };
 
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const photoOf = (r: StaffRecord) => (r.kind === 'teaching' ? r.raw.photo_url || r.raw.avatar_url : r.raw.avatar_url);
 
 // Support staff not linked to any department are listed together under this tile.
@@ -88,10 +88,7 @@ type AddKind = 'hod' | 'teaching' | 'non-teaching';
 export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => void; lockDept?: string }> = ({ onExit, onManage, lockDept }) => {
   const { user, currentBranch } = useAuth();
   const branchId = currentBranch?.id || '';
-  const open = peekOpen('staff');
   const [navRaw, setNavRaw] = usePS<Nav>('staffs', 'nav', { v: 'home' });
-  const [via, setVia] = usePS<boolean>('staffs', 'via', false, open ? true : undefined);
-  useEffect(() => { if (open) doneOpen('staff'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [departments, setDepartments] = useState<ApiDepartment[]>([]);
   const [teachers, setTeachers] = useState<ApiTeacher[]>([]);
@@ -188,13 +185,6 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
     }));
     return [...tList, ...nList];
   }, [teachers, nonTeaching]);
-
-  useEffect(() => {
-    if (open && allRecords.length > 0 && nav.v !== 'staff') {
-      const found = allRecords.find((r) => r.id === open);
-      if (found) setNavRaw({ v: 'staff', kind: found.kind, id: found.id });
-    }
-  }, [open, allRecords, nav.v, setNavRaw]);
 
   const deptGroups = useMemo(() => {
     const groups = departments.map((d) => {
@@ -445,14 +435,7 @@ export const StaffsAcademic: React.FC<{ onExit: () => void; onManage?: () => voi
     );
   }
 
-  const back = () => {
-    if (via && hasReturn()) {
-      setVia(false);
-      returnBack();
-    } else {
-      setNav({ v: 'dept', deptId: record.deptId });
-    }
-  };
+  const back = () => setNav({ v: 'dept', deptId: record.deptId });
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">

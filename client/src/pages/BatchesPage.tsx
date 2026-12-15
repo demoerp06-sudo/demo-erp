@@ -74,7 +74,7 @@ export const BatchesPage: React.FC = () => {
   };
 
   if (selectedBatchId) {
-    return <BatchDetail batchId={selectedBatchId} branchId={branchId} onBack={() => setSelectedBatchId(null)} />;
+    return <BatchDetail batchId={selectedBatchId} onBack={() => setSelectedBatchId(null)} />;
   }
 
   return (
@@ -145,7 +145,7 @@ export const BatchesPage: React.FC = () => {
   );
 };
 
-const BatchDetail: React.FC<{ batchId: string; branchId: string; onBack: () => void }> = ({ batchId, branchId, onBack }) => {
+const BatchDetail: React.FC<{ batchId: string; onBack: () => void }> = ({ batchId, onBack }) => {
   const [data, setData] = useState<any>(null);
 
   const load = () => {

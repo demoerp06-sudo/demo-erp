@@ -5,12 +5,7 @@ import { apiFetch } from '../services/api';
 import { Avatar } from '../academic/ui';
 import {
   Building2,
-  ChevronDown,
   LogOut,
-  Sparkles,
-  Check,
-  UserCheck,
-  GraduationCap,
   Menu,
   Bell,
   Search
@@ -31,7 +26,7 @@ interface NavbarProps {
 }
 
 export const Navbar: React.FC<NavbarProps> = ({ onMenuClick, onNavigate }) => {
-  const { user, currentBranch, logout } = useAuth();
+  const { user, logout } = useAuth();
   const { brand, logoSm } = useBrand();
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);

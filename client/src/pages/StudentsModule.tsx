@@ -145,11 +145,11 @@ export const StudentsModule: React.FC = () => {
             try {
               const boardRes = await apiFetch<any>(`/students/${myRes.profile.id}/marks/board`);
               setMyBoardMarks(boardRes.exams || []);
-            } catch (_) {
+            } catch {
               setMyBoardMarks([]);
             }
           }
-        } catch (_) {
+        } catch {
           setMyProfileData(null);
         }
       }
@@ -187,7 +187,7 @@ export const StudentsModule: React.FC = () => {
       setCompetitiveMarks(competitiveRes.exams || []);
       setBoardMarks(boardRes.exams || []);
       setAttendanceSummary(attendanceRes);
-    } catch (err: any) {
+    } catch {
       const found = students.find((s) => s.id === id);
       setStudentDetail({ profile: found || null, documents: [] });
     } finally {
