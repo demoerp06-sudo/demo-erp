@@ -5,12 +5,10 @@ import { useLatestRequest } from './latest';
 import { apiFetch } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { showToast } from '../utils/toast';
-import { doneOpen, gotoDetail, hasReturn, peekOpen, returnBack, usePS } from './persist';
+import { doneOpen, hasReturn, peekOpen, returnBack, usePS } from './persist';
+import { pct } from './sampleData';
 import {
-  Period, Staff, Status, attendanceSeries, checkIn, dayName, pct, staffPeriodStats, staffStatus,
-} from './sampleData';
-import {
-  Avatar, Bar, BarChart, Card, Chip, Donut, EditableCard, Empty, GREEN, AMBER, RED, GREY, Legend,
+  Avatar, Bar, Card, EditableCard, Empty, GREEN,
   PageHead, PeopleModal, PersonRow, PhotoBox, Pill, StatCard, SubjectIcon, TabBar,
 } from './ui';
 
@@ -81,13 +79,6 @@ type Nav =
   | { v: 'staff'; kind: 'teaching' | 'non-teaching'; id: string; tab?: string };
 
 const photoOf = (r: StaffRecord) => (r.kind === 'teaching' ? r.raw.photo_url || r.raw.avatar_url : r.raw.avatar_url);
-
-const PERIODS: { key: Period; label: string }[] = [
-  { key: 'day', label: 'Day' },
-  { key: 'week', label: 'Week' },
-  { key: 'month', label: 'Month' },
-  { key: 'year', label: 'Year' },
-];
 
 // Support staff not linked to any department are listed together under this tile.
 const NON_TEACHING_DEPT_ID = '__non_teaching__';
@@ -896,138 +887,6 @@ const AddRealStaffModal: React.FC<{
           </div>
         </div>
       </form>
-    </div>
-  );
-};
-
-// Kept for AttendanceAcademic compatibility
-const staffRows = (list: Staff[]): PersonRow[] => {
-  const d = new Date();
-  return list.map((s) => {
-    const st = staffStatus(s.id, d);
-    return { id: s.id, name: s.name, sub: `${s.role === 'Non-Teaching' ? s.designation : s.subject + ' · ' + s.role}`, status: st === 'H' ? undefined : st, note: st === 'P' ? checkIn(s.id) : undefined };
-  });
-};
-
-const todayCounts = (list: Staff[]) => {
-  const d = new Date();
-  let p = 0, a = 0, l = 0;
-  list.forEach((s) => { const st = staffStatus(s.id, d); if (st === 'P') p++; else if (st === 'A') a++; else if (st === 'L') l++; });
-  return { p, a, l, pct: pct(p, p + a + l) };
-};
-
-const StatusPill: React.FC<{ st: Status }> = ({ st }) => (
-  <Pill tone={st === 'P' ? 'green' : st === 'A' ? 'red' : st === 'L' ? 'amber' : 'grey'}>
-    {st === 'P' ? 'Present' : st === 'A' ? 'Absent' : st === 'L' ? 'Leave' : 'Not marked'}
-  </Pill>
-);
-
-const PeriodSwitch: React.FC<{ value: Period; onChange: (p: Period) => void }> = ({ value, onChange }) => (
-  <div className="flex gap-2">{PERIODS.map((p) => <Chip key={p.key} active={value === p.key} onClick={() => onChange(p.key)}>{p.label}</Chip>)}</div>
-);
-
-export const DeptAttendance: React.FC<{ list: Staff[]; onOpen?: (id: string) => void }> = ({ list, onOpen }) => {
-  const [period, setPeriod] = useState<Period>('week');
-  const series = useMemo(() => attendanceSeries(list, period), [list, period]);
-  const sum = series.reduce((a, b) => ({ p: a.p + b.present, a: a.a + b.absent, l: a.l + b.leave }), { p: 0, a: 0, l: 0 });
-  const today = todayCounts(list);
-  const rows = list.map((s) => ({ s, st: staffPeriodStats(s, period) }));
-  const [pop, setPop] = useState<'P' | 'A' | 'L' | 'all' | null>(null);
-  const popRows: PersonRow[] = pop
-    ? (period === 'day'
-        ? staffRows(list)
-        : rows
-            .map(({ s, st }) => ({
-              id: s.id,
-              name: s.name,
-              sub: s.role === 'Non-Teaching' ? s.designation : s.subject,
-              status: pop === 'all' ? undefined : pop,
-              note: pop === 'all' ? `${st.percent}%` : `${pop === 'P' ? st.present : pop === 'A' ? st.absent : st.leave} days`,
-            }))
-            .filter((r) => pop === 'all' || parseInt(r.note || '0', 10) > 0))
-    : [];
-  void dayName;
-  void GREY;
-  return (
-    <div className="space-y-5">
-      {pop && (
-        <PeopleModal
-          title={`${pop === 'P' ? 'Present' : pop === 'A' ? 'Absent' : pop === 'L' ? 'On leave' : 'All staff'} · ${period === 'day' ? 'today' : 'this ' + period}`}
-          rows={popRows}
-          initial={period === 'day' ? pop : 'all'}
-          onClose={() => setPop(null)}
-          onOpen={onOpen ? (id) => { setPop(null); onOpen(id); } : (id) => { setPop(null); gotoDetail('staff', id); }}
-        />
-      )}
-      <PeriodSwitch value={period} onChange={setPeriod} />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label={period === 'day' ? 'Present today' : 'Average attendance'} value={period === 'day' ? today.pct : pct(sum.p, sum.p + sum.a + sum.l)} suffix="% present" tone="green" onClick={() => setPop('all')} />
-        <StatCard label="Present" value={period === 'day' ? today.p : sum.p} suffix={period === 'day' ? 'staff today' : 'staff-days'} tone="slate" onClick={() => setPop('P')} />
-        <StatCard label="Leave" value={period === 'day' ? today.l : sum.l} tone="gold" onClick={() => setPop('L')} />
-        <StatCard label="Absent" value={period === 'day' ? today.a : sum.a} onClick={() => setPop('A')} />
-      </div>
-      {period === 'day' ? (
-        <Card title="Today">
-          <Donut
-            centre={`${today.pct}%`}
-            centreSub="present"
-            parts={[
-              { label: 'Present', v: today.p, color: GREEN, onClick: () => setPop('P') },
-              { label: 'Leave', v: today.l, color: AMBER, onClick: () => setPop('L') },
-              { label: 'Absent', v: today.a, color: RED, onClick: () => setPop('A') },
-            ]}
-          />
-        </Card>
-      ) : (
-        <Card title={period === 'week' ? 'Last 7 days' : period === 'month' ? 'Last 30 days' : 'Last 12 months'} right={<Legend items={[{ label: 'Present', color: GREEN }, { label: 'Leave', color: AMBER }, { label: 'Absent', color: RED }]} />}>
-          <BarChart data={series.map((b) => ({ label: b.label, title: `${b.label}: ${b.present} present, ${b.leave} leave, ${b.absent} absent`, parts: [{ v: b.present, color: GREEN }, { v: b.leave, color: AMBER }, { v: b.absent, color: RED }] }))} />
-        </Card>
-      )}
-      <Card title="Staff-wise attendance">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-left text-xs text-slate-500 border-b border-[#f0ebe4]">
-                <th className="py-2 pr-3">Staff</th>
-                {period === 'day' ? <><th className="pr-3">Status</th><th className="pr-3">Check-in</th></> : <><th className="pr-3">Present</th><th className="pr-3">Leave</th><th className="pr-3">Absent</th><th className="pr-3 w-36">Attendance</th></>}
-                {onOpen && <th className="text-right">Details</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(({ s, st }) => {
-                const td = staffStatus(s.id, new Date());
-                return (
-                  <tr key={s.id} className="border-b border-[#f7f2ec]">
-                    <td className="py-2.5 pr-3">
-                      <span className="inline-flex items-center gap-2">
-                        <Avatar name={s.name} pid={s.id} size={30} />
-                        <span><b className="block text-slate-900 text-[13px]">{s.name}</b><span className="text-[11px] text-slate-500">{s.role}</span></span>
-                      </span>
-                    </td>
-                    {period === 'day' ? (
-                      <><td className="pr-3"><StatusPill st={td} /></td><td className="pr-3 text-xs text-slate-600">{td === 'P' ? checkIn(s.id) : '-'}</td></>
-                    ) : (
-                      <>
-                        <td className="pr-3 text-emerald-700 font-semibold">{st.present}</td>
-                        <td className="pr-3 text-amber-600 font-semibold">{st.leave}</td>
-                        <td className="pr-3 text-red-600 font-semibold">{st.absent}</td>
-                        <td className="pr-3"><div className="flex items-center gap-2"><div className="flex-1"><Bar value={st.percent} color={st.percent >= 90 ? GREEN : st.percent >= 80 ? AMBER : RED} /></div><b className="text-xs w-9 text-right">{st.percent}%</b></div></td>
-                      </>
-                    )}
-                    {onOpen && (
-                      <td className="text-right">
-                        <button onClick={() => onOpen(s.id)} className="p-2 rounded-lg border border-[#ded9cf] text-slate-600 hover:text-[#a3161b] hover:border-[#d9a85a]" title="View details">
-                          <Eye className="w-4 h-4" />
-                        </button>
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </Card>
     </div>
   );
 };

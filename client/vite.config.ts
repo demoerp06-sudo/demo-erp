@@ -71,7 +71,6 @@ export default defineConfig(({ mode }) => ({
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
-        globIgnores: ['paper-studio/**'],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024
       }
     })

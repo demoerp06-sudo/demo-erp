@@ -13,53 +13,16 @@ import { ArrowLeft } from 'lucide-react';
 import { StudentsAcademic } from './academic/StudentsAcademic';
 import { ClassesAcademic } from './academic/ClassesAcademic';
 import { StaffsAcademic } from './academic/StaffsAcademic';
-import { HostelAcademic } from './academic/HostelAcademic';
-import { ExamAcademic } from './academic/ExamAcademic';
-import { ReportsAcademic } from './academic/ReportsAcademic';
-import { BlueprintModule } from './academic/BlueprintModule';
 import { sectionsFor as scopedSections, deptOfHod } from './academic/scope';
-import { LeaderboardAcademic } from './academic/LeaderboardAcademic';
-import { CallOverlay } from './components/CallOverlay';
 import { ScreenBoundary } from './components/ScreenBoundary';
 import { clearAllState, clearTabState } from './academic/persist';
 
 const TeachersModule = lazyWithRetry(() => import('./pages/TeachersModule').then((m) => ({ default: m.TeachersModule })));
 const StudentsModule = lazyWithRetry(() => import('./pages/StudentsModule').then((m) => ({ default: m.StudentsModule })));
 const NonTeachingStaffModule = lazyWithRetry(() => import('./pages/NonTeachingStaffModule').then((m) => ({ default: m.NonTeachingStaffModule })));
-const AttendanceModule = lazyWithRetry(() => import('./pages/AttendanceModule').then((m) => ({ default: m.AttendanceModule })));
-const HostelDashboard = lazyWithRetry(() => import('./pages/HostelDashboard').then((m) => ({ default: m.HostelDashboard })));
-const OutpassSystem = lazyWithRetry(() => import('./pages/OutpassSystem').then((m) => ({ default: m.OutpassSystem })));
-const ReportCardGenerator = lazyWithRetry(() => import('./pages/ReportCardGenerator').then((m) => ({ default: m.ReportCardGenerator })));
-const ReportsModule = lazyWithRetry(() => import('./pages/ReportsModule').then((m) => ({ default: m.ReportsModule })));
-const LiveClassModule = lazyWithRetry(() => import('./pages/LiveClassModule').then((m) => ({ default: m.LiveClassModule })));
-const TestsAndMarksModule = lazyWithRetry(() => import('./pages/TestsAndMarksModule').then((m) => ({ default: m.TestsAndMarksModule })));
 const ClassesPage = lazyWithRetry(() => import('./pages/ClassesPage').then((m) => ({ default: m.ClassesPage })));
 const BatchesPage = lazyWithRetry(() => import('./pages/BatchesPage').then((m) => ({ default: m.BatchesPage })));
-const TestsHub = lazyWithRetry(() => import('./components/TestsHub').then((m) => ({ default: m.TestsHub })));
-const BoardMarksPage = lazyWithRetry(() => import('./pages/BoardMarksPage').then((m) => ({ default: m.BoardMarksPage })));
-const NoticeboardModule = lazyWithRetry(() => import('./pages/NoticeboardModule').then((m) => ({ default: m.NoticeboardModule })));
-const FeeModule = lazyWithRetry(() => import('./pages/FeeModule').then((m) => ({ default: m.FeeModule })));
-const MyExamDutiesPage = lazyWithRetry(() => import('./pages/MyExamDutiesPage').then((m) => ({ default: m.MyExamDutiesPage })));
-const InvigilatorRequestsPage = lazyWithRetry(() => import('./pages/InvigilatorRequestsPage').then((m) => ({ default: m.InvigilatorRequestsPage })));
-const InvigilationScanPage = lazyWithRetry(() => import('./pages/InvigilationScanPage').then((m) => ({ default: m.InvigilationScanPage })));
-const ExamSeatingPage = lazyWithRetry(() => import('./pages/ExamSeatingPage').then((m) => ({ default: m.ExamSeatingPage })));
-const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const CounsellingModule = lazyWithRetry(() => import('./pages/CounsellingModule').then((m) => ({ default: m.CounsellingModule })));
-const ParentConnectAcademic = lazyWithRetry(() => import('./academic/ParentConnectAcademic').then((m) => ({ default: m.ParentConnectAcademic })));
-const AdmissionAcademic = lazyWithRetry(() => import('./academic/AdmissionAcademic').then((m) => ({ default: m.AdmissionAcademic })));
-const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })));
-const FloorIssuesPage = lazyWithRetry(() => import('./pages/FloorIssuesPage').then((m) => ({ default: m.FloorIssuesPage })));
-const StudentAttendanceView = lazyWithRetry(() => import('./pages/StudentAttendanceView').then((m) => ({ default: m.StudentAttendanceView })));
-const StudentTimetableView = lazyWithRetry(() => import('./pages/StudentTimetableView').then((m) => ({ default: m.StudentTimetableView })));
-const TimetableGeneratorModule = lazyWithRetry(() => import('./pages/TimetableGeneratorModule').then((m) => ({ default: m.TimetableGeneratorModule })));
-const AdminTimetableView = lazyWithRetry(() => import('./pages/AdminTimetableView').then((m) => ({ default: m.AdminTimetableView })));
-const SmsModule = lazyWithRetry(() => import('./pages/SmsModule').then((m) => ({ default: m.SmsModule })));
-const StudentTestsView = lazyWithRetry(() => import('./pages/StudentTestsView').then((m) => ({ default: m.StudentTestsView })));
-const StudentOutpassView = lazyWithRetry(() => import('./pages/StudentOutpassView').then((m) => ({ default: m.StudentOutpassView })));
-const StudentHostelView = lazyWithRetry(() => import('./pages/StudentHostelView').then((m) => ({ default: m.StudentHostelView })));
-const DisciplineRecordsPage = lazyWithRetry(() => import('./pages/DisciplineRecordsPage').then((m) => ({ default: m.DisciplineRecordsPage })));
 const MyProfilePage = lazyWithRetry(() => import('./pages/MyProfilePage').then((m) => ({ default: m.MyProfilePage })));
-const PaperStudioFrame = lazyWithRetry(() => import('./components/PaperStudioFrame').then((m) => ({ default: m.PaperStudioFrame })));
 
 const AcademicLoading = () => <div className="mt-bars" role="status" aria-label="Loading"><i /><i /><i /></div>;
 
@@ -77,7 +40,6 @@ export function App() {
   const leadRole = !!user && ['ADMIN', 'PRINCIPAL'].includes(user.role);   // sees every department and class
   const myClasses = scopedSections(user?.role, user?.staffId) || undefined; // HOD / teacher only see their own classes
   const myDept = user?.role === 'HOD' ? deptOfHod(user?.staffId) : null;
-  const hostelRole = academicRole || user?.role === 'WARDEN' || user?.role === 'HEAD_WARDEN';
   // tapping a sidebar icon always returns to that module's first page
   const [navNonce, setNavNonce] = useState(0);
   const activeTabRef = useRef(activeTab); activeTabRef.current = activeTab;
@@ -173,36 +135,7 @@ export function App() {
     students: 'Students',
     classes: 'Classes',
     batches: 'Batches',
-    tests: 'Tests',
-    'board-marks': 'Board Marks',
-    questions: 'Questions Bank',
-    'question-papers': 'Question Paper & 4-Set Suite',
-    reports: 'Reports',
-    attendance: 'Attendance',
-    fee: 'Fee',
-    timetable: 'Timetable',
-    'timetable-generator': 'Timetable Generator',
-    'exam-management': 'Exam Management',
-    'my-exam-duty': 'My Exam Duties',
-    'invigilator-requests': 'Invigilator Requests',
-    'invigilation-scan': 'Exam Invigilation Attendance',
-    'exam-seating': 'Exam Seating',
-    'live-class': 'Live Class',
-    sms: 'Sms',
-    noticeboard: 'Noticeboard',
-    counsellings: 'Counselling',
-    'college-calendar': 'College Calendar',
-    'floor-issues': 'Reporting Issues',
-    discipline: 'Student Discipline',
-    'my-profile': 'My Profile',
-    hostel: 'Hostel',
-    'gate-pass': 'Gate Pass',
-    blueprint: 'Blueprint',
-    admission: 'Admission',
-    leaderboard: 'Leaderboard',
-    settings: 'Settings',
-    'report-card': 'Report Card',
-    'parent-connect': 'Parent Connect'
+    'my-profile': 'My Profile'
   };
 
   const pageTitle = user ? moduleTitles[activeTab] : undefined;
@@ -232,7 +165,6 @@ export function App() {
   return (
     <div className="h-[100dvh] overflow-hidden flex bg-transparent text-slate-800 font-sans">
       <ToastContainer />
-      <CallOverlay />
       <CommandPalette onNavigate={(tab) => { selectTab(tab); setIsSidebarOpen(false); }} />
       {/* Left Sidebar — off-canvas drawer on mobile, static column from md: up */}
       <Sidebar
@@ -257,26 +189,6 @@ export function App() {
             <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
           ) : activeTab === 'classes' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ClassesAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'hostel' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'gate-pass' && hostelRole ? (
-            <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></Suspense>
-          ) : activeTab === 'reports' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ReportsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
-            <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'admission' ? (
-            <AdmissionAcademic onExit={() => selectTab('dashboard-home')} />
-          ) : activeTab === 'parent-connect' ? (
-            <ParentConnectAcademic onExit={() => selectTab('dashboard-home')} />
-          ) : activeTab === 'leaderboard' && academicRole ? (
-            <LeaderboardAcademic onExit={() => selectTab('dashboard-home')} only={myClasses} />
-          ) : activeTab === 'exam-management' ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} onOpenBlueprint={() => selectTab('blueprint')} /></Suspense>
-          ) : activeTab === 'my-exam-duty' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Notifications" /></Suspense>
-          ) : activeTab === 'invigilator-requests' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><ExamAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Duty requests" /></Suspense>
           ) : activeTab === 'staffs' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-[#ded9cf]">
@@ -344,170 +256,6 @@ export function App() {
               </div>
               <StudentsModule />
             </div>
-          ) : activeTab === 'attendance' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    {user?.role === 'STUDENT' ? 'My Attendance' : 'Attendance Center'}
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {user?.role === 'STUDENT'
-                      ? `${brand.collegeName} • Calendar & Period-wise Record`
-                      : `${brand.collegeName} • Manual & Verified Attendance`}
-                  </p>
-                </div>
-              </div>
-              {user?.role === 'STUDENT' ? <StudentAttendanceView /> : <AttendanceModule />}
-            </div>
-          ) : activeTab === 'hostel' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    {user?.role === 'STUDENT' ? 'Hostel Info' : 'Hostel & Residential Management'}
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {user?.role === 'STUDENT'
-                      ? `${brand.collegeName} • My Room, Roommates & Maintenance`
-                      : `${brand.collegeName} • Blocks, Floors & Room Allotment`}
-                  </p>
-                </div>
-              </div>
-              {user?.role === 'STUDENT' ? <StudentHostelView /> : <HostelDashboard />}
-            </div>
-          ) : activeTab === 'gate-pass' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    {user?.role === 'STUDENT' ? 'My Outpass & Grievances' : 'Gate Pass & Student Outpass'}
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {user?.role === 'STUDENT'
-                      ? `${brand.collegeName} • Outpass Requests & Hostel Grievances`
-                      : `${brand.collegeName} • 6-Factor Secure Gate Control System`}
-                  </p>
-                </div>
-              </div>
-              {user?.role === 'STUDENT' ? <StudentOutpassView /> : <OutpassSystem />}
-            </div>
-          ) : activeTab === 'report-card' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Report Card Generator
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Examination Reports & Performance Sheets
-                  </p>
-                </div>
-              </div>
-              <ReportCardGenerator />
-            </div>
-          ) : activeTab === 'reports' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Executive Reports & Analytics
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Academic & Operational Intelligence
-                  </p>
-                </div>
-              </div>
-              <ReportsModule />
-            </div>
-          ) : activeTab === 'timetable' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    {user?.role === 'STUDENT'
-                      ? 'My Class Timetable'
-                      : user?.role === 'ADMIN' || user?.role === 'PRINCIPAL'
-                      ? 'Institutional Timetable — All Classes'
-                      : 'Institutional Timetable & Substitutions'}
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {user?.role === 'STUDENT'
-                      ? `${brand.collegeName} • Your Weekly Lecture Schedule`
-                      : user?.role === 'ADMIN' || user?.role === 'PRINCIPAL'
-                      ? `${brand.collegeName} • Published Timetables for Every Class, Section & Batch`
-                      : `${brand.collegeName} • Daily Lecture Matrices`}
-                  </p>
-                </div>
-              </div>
-              {user?.role === 'STUDENT' ? (
-                <StudentTimetableView />
-              ) : user?.role === 'ADMIN' || user?.role === 'PRINCIPAL' ? (
-                <AdminTimetableView />
-              ) : (
-                <TeachersModule />
-              )}
-            </div>
-          ) : activeTab === 'timetable-generator' ? (
-            <TimetableGeneratorModule />
-          ) : activeTab === 'my-exam-duty' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <MyExamDutiesPage />
-            </div>
-          ) : activeTab === 'invigilator-requests' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <InvigilatorRequestsPage />
-            </div>
-          ) : activeTab === 'invigilation-scan' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <InvigilationScanPage />
-            </div>
-          ) : activeTab === 'exam-seating' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <ExamSeatingPage />
-            </div>
           ) : activeTab === 'classes' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
@@ -542,211 +290,6 @@ export function App() {
               </div>
               <BatchesPage />
             </div>
-          ) : activeTab === 'tests' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Online & Offline Tests</p>
-                </div>
-              </div>
-              {user?.role === 'STUDENT' ? <StudentTestsView /> : <TestsHub />}
-            </div>
-          ) : activeTab === 'board-marks' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">{moduleTitles[activeTab]}</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Cycle 1 / 2 / 3 Board Marks</p>
-                </div>
-              </div>
-              <BoardMarksPage />
-            </div>
-          ) : (activeTab === 'questions' || activeTab === 'question-papers') ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => { const close = (window as unknown as { __psInnerClose?: (() => void) | null }).__psInnerClose; if (close) close(); else setActiveTab('dashboard-home'); }}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Questions</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Question bank, documents and papers</p>
-                </div>
-              </div>
-              <PaperStudioFrame mode="questions" offset={210} />
-            </div>
-          ) : activeTab === 'live-class' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Live Classes & Recorded Lectures
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Recorded Lectures for Absent Students
-                  </p>
-                </div>
-              </div>
-              <LiveClassModule />
-            </div>
-          ) : activeTab === 'sms' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    SMS Notification Workflow
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Automated Alerts & Manual Messaging to Parents
-                  </p>
-                </div>
-              </div>
-              <SmsModule />
-            </div>
-          ) : activeTab === 'noticeboard' ? (
-            <div className="space-y-6 max-w-5xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Noticeboard & Circulars
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Institutional Announcements
-                  </p>
-                </div>
-              </div>
-              <NoticeboardModule />
-            </div>
-          ) : activeTab === 'fee' ? (
-            <div className="space-y-6 max-w-5xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">
-                    Fee & Receipts Desk
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Tuition & Term Payments
-                  </p>
-                </div>
-              </div>
-              <FeeModule />
-            </div>
-          ) : activeTab === 'settings' ? (
-            <SettingsPage />
-          ) : activeTab === 'counsellings' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Student Counselling</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Counselling Session Log</p>
-                </div>
-              </div>
-              <CounsellingModule />
-            </div>
-          ) : activeTab === 'college-calendar' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">College Calendar</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Holidays, Exams & Events</p>
-                </div>
-              </div>
-              <CalendarPage />
-            </div>
-          ) : activeTab === 'floor-issues' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Reporting Issues</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Floor Maintenance & Operational Issues</p>
-                </div>
-              </div>
-              <FloorIssuesPage />
-            </div>
-          ) : activeTab === 'discipline' ? (
-            <div className="space-y-6 max-w-7xl mx-auto">
-              <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                  title="Back to Dashboard"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-lg font-bold text-slate-900 font-heading">Student Discipline</h1>
-                  <p className="text-xs text-slate-500">{brand.collegeName} • Hostel Discipline Records</p>
-                </div>
-              </div>
-              <DisciplineRecordsPage />
-            </div>
           ) : activeTab === 'my-profile' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <div className="flex items-center gap-3 pb-2 border-b border-[#ded9cf]">
@@ -765,37 +308,7 @@ export function App() {
               <MyProfilePage />
             </div>
           ) : (
-            <div className="space-y-6 max-w-5xl mx-auto">
-              {/* Top Bar for Placeholder Modules */}
-              <div className="flex items-center gap-3 pb-4 border-b border-[#ded9cf]">
-                <button
-                  onClick={() => setActiveTab('dashboard-home')}
-                  className="p-2 bg-[#fdfcfb] hover:bg-white border border-[#ded9cf] rounded-xl text-slate-600 transition"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-                <div>
-                  <h1 className="text-xl font-bold text-slate-900">
-                    {moduleTitles[activeTab] || activeTab}
-                  </h1>
-                  <p className="text-xs text-slate-500">
-                    {brand.collegeName} • Module Workspace
-                  </p>
-                </div>
-              </div>
-
-              {/* Clean Workspace Placeholder */}
-              <div className="bg-[#fdfcfb] border border-[#ded9cf] rounded-2xl p-12 text-center text-slate-500">
-                <div className="max-w-md mx-auto space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">
-                    {moduleTitles[activeTab] || activeTab} Module
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Ready for institutional workflow.
-                  </p>
-                </div>
-              </div>
-            </div>
+            <DashboardHome onNavigateTab={(tab) => selectTab(tab)} />
           )}
           </Suspense>
           </ScreenBoundary>

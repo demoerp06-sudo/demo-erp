@@ -11,7 +11,6 @@ import './index.css';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { BrandProvider } from './context/BrandContext';
-import { CallProvider } from './context/CallContext';
 import { initUiEffects } from './utils/uiEffects';
 import { initSelectMenu } from './utils/selectMenu';
 import { initScrollReveal } from './utils/scrollReveal';
@@ -54,9 +53,7 @@ initSelectMenu();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrandProvider><AuthProvider>
-      <CallProvider>
         <App />
-      </CallProvider>
     </AuthProvider></BrandProvider>
   </StrictMode>,
 );
