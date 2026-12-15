@@ -126,6 +126,11 @@ class AcademicYearsView(APIView):
 
     @extend_schema(responses={"200": serializers.DictField()}, tags=["timetable"])
     def get(self, request):
+        if not AcademicYear.objects.exists():
+            # Nothing else creates academic years, and the generator needs one: start with the current one (June to May).
+            today = timezone.localdate()
+            start = today.year if today.month >= 6 else today.year - 1
+            AcademicYear.objects.create(name=f"{start}-{(start + 1) % 100:02d}", is_current=True)
         years = list(AcademicYear.objects.order_by("-is_current", "-name").values("id", "name", "is_current"))
         return Response({"academicYears": years})
 

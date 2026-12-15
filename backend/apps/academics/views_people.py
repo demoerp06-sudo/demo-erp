@@ -345,6 +345,14 @@ def _ensure_required_departments(branch_id: str) -> None:
     ]
     if to_create:
         Department.objects.bulk_create(to_create, ignore_conflicts=True)
+    # Each department teaches one subject of the same name; nothing else creates subjects.
+    Subject.objects.bulk_create(
+        [
+            Subject(id=f"sub-{d.code.lower()}-{branch_id}", department=d, name=d.name.removesuffix(" Department"), code=d.code)
+            for d in Department.objects.filter(branch_id=branch_id, subjects__isnull=True)
+        ],
+        ignore_conflicts=True,
+    )
 
 
 def _serialize_teacher_profile(tp: TeacherProfile) -> dict:

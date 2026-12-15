@@ -530,3 +530,18 @@ def test_photo_upload_saves_for_the_right_people_only(campus, api, settings, tmp
     other_admin.role = "PRINCIPAL"
     other_admin.save()
     assert api(other_admin).post(f"/api/teachers/{teacher.id}/photo", _photo(), format="multipart").status_code == 403
+
+
+def test_timetable_generator_has_a_year_and_subjects_on_a_fresh_database(campus, api):
+    from apps.core.models import AcademicYear
+
+    AcademicYear.objects.all().delete()
+    admin = api(campus.admin)
+    years = admin.get("/api/timetable-generator/academic-years").data["academicYears"]
+    assert len(years) == 1 and years[0]["is_current"]
+    assert len(admin.get("/api/timetable-generator/academic-years").data["academicYears"]) == 1  # not created twice
+
+    subjects = {s["name"] for s in admin.get(f"/api/branches/{campus.branch.id}/meta").data["subjects"]}
+    assert {"Biology", "Kannada", "Physics"} <= subjects  # one per department; Physics already existed
+    again = admin.get(f"/api/branches/{campus.branch.id}/meta").data["subjects"]
+    assert len(again) == len({s["id"] for s in again}) == len(subjects)

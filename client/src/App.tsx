@@ -14,13 +14,10 @@ import { StudentsAcademic } from './academic/StudentsAcademic';
 import { ClassesAcademic } from './academic/ClassesAcademic';
 import { StaffsAcademic } from './academic/StaffsAcademic';
 import { HostelAcademic } from './academic/HostelAcademic';
-import { AttendanceAcademic } from './academic/AttendanceAcademic';
 import { ExamAcademic } from './academic/ExamAcademic';
 import { ReportsAcademic } from './academic/ReportsAcademic';
-import { TimetableAcademic } from './academic/TimetableAcademic';
 import { BlueprintModule } from './academic/BlueprintModule';
 import { sectionsFor as scopedSections, deptOfHod } from './academic/scope';
-import { TimetableGenerator } from './academic/TimetableGenerator';
 import { LeaderboardAcademic } from './academic/LeaderboardAcademic';
 import { CallOverlay } from './components/CallOverlay';
 import { ScreenBoundary } from './components/ScreenBoundary';
@@ -54,6 +51,7 @@ const CalendarPage = lazyWithRetry(() => import('./pages/CalendarPage').then((m)
 const FloorIssuesPage = lazyWithRetry(() => import('./pages/FloorIssuesPage').then((m) => ({ default: m.FloorIssuesPage })));
 const StudentAttendanceView = lazyWithRetry(() => import('./pages/StudentAttendanceView').then((m) => ({ default: m.StudentAttendanceView })));
 const StudentTimetableView = lazyWithRetry(() => import('./pages/StudentTimetableView').then((m) => ({ default: m.StudentTimetableView })));
+const TimetableGeneratorModule = lazyWithRetry(() => import('./pages/TimetableGeneratorModule').then((m) => ({ default: m.TimetableGeneratorModule })));
 const AdminTimetableView = lazyWithRetry(() => import('./pages/AdminTimetableView').then((m) => ({ default: m.AdminTimetableView })));
 const SmsModule = lazyWithRetry(() => import('./pages/SmsModule').then((m) => ({ default: m.SmsModule })));
 const StudentTestsView = lazyWithRetry(() => import('./pages/StudentTestsView').then((m) => ({ default: m.StudentTestsView })));
@@ -259,16 +257,12 @@ export function App() {
             <Suspense fallback={<AcademicLoading />}><StudentsAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
           ) : activeTab === 'classes' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ClassesAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'attendance' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><AttendanceAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'hostel' && hostelRole ? (
             <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'gate-pass' && hostelRole ? (
             <Suspense fallback={<AcademicLoading />}><HostelAcademic onExit={() => setActiveTab('dashboard-home')} initialTab="Outpass" /></Suspense>
           ) : activeTab === 'reports' && academicRole ? (
             <Suspense fallback={<AcademicLoading />}><ReportsAcademic onExit={() => setActiveTab('dashboard-home')} /></Suspense>
-          ) : activeTab === 'timetable' && academicRole ? (
-            <Suspense fallback={<AcademicLoading />}><TimetableAcademic onExit={() => setActiveTab('dashboard-home')} only={myClasses} staffId={user?.staffId} /></Suspense>
           ) : activeTab === 'blueprint' && (hostelRole || user?.role === 'WARDEN') ? (
             <Suspense fallback={<AcademicLoading />}><BlueprintModule onExit={() => setActiveTab('dashboard-home')} /></Suspense>
           ) : activeTab === 'admission' ? (
@@ -497,7 +491,7 @@ export function App() {
               )}
             </div>
           ) : activeTab === 'timetable-generator' ? (
-            <TimetableGenerator onBack={() => setActiveTab('dashboard-home')} />
+            <TimetableGeneratorModule />
           ) : activeTab === 'my-exam-duty' ? (
             <div className="space-y-6 max-w-7xl mx-auto">
               <MyExamDutiesPage />

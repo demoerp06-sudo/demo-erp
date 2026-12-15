@@ -100,6 +100,9 @@ class BranchMetaView(APIView):
         if not branch:
             return Response({"error": "Branch not found"}, status=status.HTTP_404_NOT_FOUND)
 
+        from apps.academics.views_people import _ensure_required_departments  # here to avoid an import cycle
+
+        _ensure_required_departments(branch_id)
         classes = list(ClassRoom.objects.filter(branch_id=branch_id).values("id", "branch_id", "name"))
         sections = [
             {
